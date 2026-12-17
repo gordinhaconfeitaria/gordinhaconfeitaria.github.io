@@ -65,6 +65,12 @@ function telDig(t){ var d=String(t||'').replace(/\D/g,''); if(d.length>11) d=d.s
 
 /* ============================ ÍCONES (SVG, sem emoji) ============================ */
 var IC={
+  heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  arrow:'<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
+  cupcake:'<path d="M7 13h10l-1.4 7H8.4z"/><path d="M10 13l.5 7M14 13l-.5 7"/><path d="M6.5 13a3 3 0 0 1 .8-5.6A4.7 4.7 0 0 1 12 4a4.7 4.7 0 0 1 4.7 3.4 3 3 0 0 1 .8 5.6"/><path d="M12 4V2.5"/>',
+  bag:'<path d="M5.5 8h13l-1.2 12.2a1 1 0 0 1-1 .8H7.7a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
   cardapio:'<path d="M3 2v7c0 1.1.9 2 2 2a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
   cart:'<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 3h2l2.6 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5"/>',
   receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/>',
@@ -564,17 +570,12 @@ function confirmar(titulo,texto,acaoLabel,cb,perigo){
    ============================================================================ */
 function cliLogin(){
   var L=UI.login||{};
-  return '<div class="stage cli login-stage"><div class="scroll"><div class="login-wrap">'+
-    '<img class="login-logo" src="assets/logo-gordinha.jpg" alt="Gordinha Confeitaria">'+
-    '<h1 class="login-tt">Gordinha Confeitaria</h1>'+
-    '<p class="login-sub">Entre com seu nome e WhatsApp para pedir. Primeiro acesso? A gente cria sua conta na hora.</p>'+
-    '<div class="card">'+
-      '<div class="field"><label>Nome completo</label><input data-oninput="cli-login-f" data-k="nome" value="'+esc(L.nome||'')+'" placeholder="Nome e sobrenome"></div>'+
-      '<div class="field"><label>WhatsApp</label><input inputmode="tel" data-oninput="cli-login-f" data-k="whats" value="'+esc(L.whats||'')+'" placeholder="(94) 9...."></div>'+
-      '<button class="btn btn-primary btn-block btn-lg" data-action="cli-login">Entrar / Cadastrar</button>'+
-    '</div>'+
-    '<p class="login-fine">Ao entrar, você concorda em receber avisos do seu pedido pelo WhatsApp.</p>'+
-    '</div></div></div>';
+  return loginMoldura_('cli','<h1>Gordinha Confeitaria</h1><p>Entre com seu nome e WhatsApp para pedir. Primeiro acesso? A gente cria sua conta na hora.</p>',
+    '<h2>Acesse sua conta</h2><p class="lg2-sub">Seu nome e WhatsApp, sem senha.</p>'+
+    '<div class="field"><label>'+ic('user')+' Nome completo</label><input data-oninput="cli-login-f" data-k="nome" value="'+esc(L.nome||'')+'" placeholder="Nome e sobrenome" autocomplete="name"></div>'+
+    '<div class="field"><label>'+ic('chat')+' WhatsApp</label><input inputmode="tel" data-oninput="cli-login-f" data-k="whats" value="'+esc(L.whats||'')+'" placeholder="(94) 9...." autocomplete="tel"></div>'+
+    '<button class="btn btn-primary btn-block btn-lg" data-action="cli-login">Entrar / Cadastrar '+ic('arrow')+'</button>'+
+    '<p class="lg2-fine">Ao entrar, você concorda em receber avisos do seu pedido pelo WhatsApp.</p>');
 }
 function viewCliente(){
   if(!estaLogado()) return cliLogin();
@@ -596,12 +597,12 @@ function viewCliente(){
   return '<div class="stage cli">'+cliTop(s)+'<div class="scroll">'+body+'</div>'+
     (showCartFab?cartFab():'')+(showTabs?cliTabs(s):'')+'</div>';
 }
-var CLI_TABS=[['home','cardapio','Cardápio'],['carrinho','cart','Carrinho'],['pedidos','receipt','Pedidos'],['perfil','user','Perfil']];
+var CLI_TABS=[['home','cardapio','Cardápio'],['carrinho','bag','Sacola'],['pedidos','receipt','Pedidos'],['perfil','user','Perfil']];
 function cliTop(cur){
   var l=S.loja, navCur=(['home','carrinho','pedidos','perfil'].indexOf(cur)>=0)?cur:'home';
   var nav=CLI_TABS.map(function(t){ var b=(t[0]==='carrinho'&&cartCount()>0)?'<span class="dn-badge">'+cartCount()+'</span>':'';
     return '<button class="dn-item'+(navCur===t[0]?' on':'')+'" data-action="cli-go" data-s="'+t[0]+'">'+ic(t[1])+'<span>'+t[2]+'</span>'+b+'</button>'; }).join('');
-  return '<div class="topbar"><img class="logo" src="assets/logo-gordinha.jpg" alt="Gordinha Confeitaria">'+
+  return '<div class="topbar'+(cur==='home'?' tb-home':'')+'"><img class="logo" src="assets/logo-gordinha.jpg" alt="Gordinha Confeitaria">'+
     '<div class="tb-id"><div class="tb-tt">'+esc(l.nome)+'</div>'+
     '<div class="tb-sub"><span class="dot '+(lojaAberta()?'on':'off')+'"></span>'+(lojaAberta()?'Aberto agora':'Fechado agora')+'</div></div>'+
     '<nav class="desktop-nav">'+nav+'</nav>'+
@@ -970,7 +971,7 @@ function cliPerfil(){
        '<div style="margin-top:8px"><button class="btn btn-outline btn-sm" data-action="pular-cadastro">Pular por enquanto</button></div></div></div>';
   }
   h+='<div class="perfil-top"><div class="avatar-lg">'+esc(inicial)+'</div>'+
-     '<div><div class="pf-nome">'+esc(me.nome||'Visitante')+'</div><div class="pf-tel">'+esc(me.tel||'Sem telefone')+'</div></div></div>';
+     '<div><div class="pf-nome">'+esc(me.nome||'Visitante')+'</div><div class="pf-tel">'+esc(me.tel?fmtTel(me.tel):'Sem telefone')+'</div></div></div>';
   h+='<div class="card"><div class="field"><label>Nome</label><input data-oninput="me-f" data-k="nome" value="'+esc(me.nome||'')+'"></div>'+
      '<div class="field"><label>WhatsApp</label><input inputmode="tel" data-oninput="me-f" data-k="tel" value="'+esc(me.tel||'')+'"></div>'+
      '<button class="btn btn-outline btn-sm btn-block" data-action="me-salvar">Salvar dados</button></div>';
@@ -1043,7 +1044,7 @@ function admAlerta(){
 }
 
 function viewAdmin(){
-  if(!UI.adm.logged) return '<div class="stage">'+admLogin()+'</div>';
+  if(!UI.adm.logged) return admLogin();
   var content;
   if(UI.adm.order) content=admDetalhe(order(UI.adm.order));
   else if(UI.adm.mais) content=modAllowed(UI.adm.mais)?admMaisModulo(UI.adm.mais):admSemPermissao();
@@ -1056,12 +1057,23 @@ function viewAdmin(){
 }
 function admSemPermissao(){ return '<div class="empty">'+ic('lock','big')+'Este módulo é exclusivo do dono.</div>'; }
 function admLogin(){
-  return '<div class="login"><img class="l-logo" src="assets/logo-gordinha.jpg" alt=""><h1>Gordinha · Painel</h1>'+
-    '<p>Acesso exclusivo do dono e da equipe.</p>'+
-    '<div class="l-form"><div class="field"><label>Usuário</label><input id="lg-user" placeholder="Usuário" autocomplete="username"></div>'+
-    '<div class="field"><label>Senha</label><input id="lg-pass" type="password" placeholder="Senha" autocomplete="current-password"></div>'+
-    '<button class="btn btn-primary btn-block btn-lg" data-action="adm-login">Entrar</button></div></div>';
+  return loginMoldura_('adm','<h1><span class="so-pc">Gordinha · Painel</span><span class="so-cel">Gordinha Confeitaria</span></h1><p>Gestão da sua confeitaria<br>em um só lugar.</p>',
+    '<h2><span class="so-pc">Gordinha Confeitaria</span><span class="so-cel">Acesse sua conta</span></h2><p class="lg2-sub">Acesso exclusivo do dono e da equipe.</p>'+
+    '<div class="field"><label for="lg-user">'+ic('user')+' Usuário</label><input id="lg-user" placeholder="Digite seu usuário" autocomplete="username"></div>'+
+    '<div class="field"><label for="lg-pass">'+ic('lock')+' Senha</label><div class="lg2-pass"><input id="lg-pass" type="password" placeholder="Digite sua senha" autocomplete="current-password">'+
+      '<button type="button" class="lg2-eye" data-action="lg-eye" aria-label="Mostrar senha">'+ic('eyeoff')+'</button></div></div>'+
+    '<button class="btn btn-primary btn-block btn-lg" data-action="adm-login">Entrar '+ic('arrow')+'</button>');
 }
+// Tela de login no estilo da referência aprovada pelo Eduardo (17/12/2026): fundo creme, formas rosas nos cantos,
+// logo da loja em selo redondo, cartão branco com ícones nos rótulos. Mesmos campos e ações de antes.
+function loginMoldura_(cls,marca,cartao){
+  return '<div class="lg2 '+cls+'"><div class="lg2-blob a" aria-hidden="true"></div><div class="lg2-blob b" aria-hidden="true"></div><div class="lg2-tool" aria-hidden="true"></div>'+
+    '<div class="lg2-in"><div class="lg2-brand"><div class="lg2-selo"><img src="assets/logo-gordinha.jpg" alt="Gordinha Confeitaria"></div>'+marca+
+    '<div class="lg2-div" aria-hidden="true"><span></span>'+ic('heart')+'<span></span></div></div>'+
+    '<div class="lg2-card"><div class="lg2-cup" aria-hidden="true">'+ic('cupcake')+'</div>'+cartao+'</div></div>'+
+    '<img class="lg2-doces" src="assets/login-doces.jpg" alt="" aria-hidden="true"></div>';
+}
+on('lg-eye',function(d,t){ var i=$('lg-pass'); if(!i) return; var ver=i.type==='password'; i.type=ver?'text':'password'; t.innerHTML=ic(ver?'eye':'eyeoff'); t.setAttribute('aria-label',ver?'Esconder senha':'Mostrar senha'); i.focus(); });
 function avisoPausa_(){
   if(!pausaVale(S.loja)) return '';
   return '<div class="notice pausa">'+ic('clock')+'<div><strong>LOJA PAUSADA até '+horaPausa(S.loja)+'.</strong> Os clientes não conseguem finalizar pedido.'+
