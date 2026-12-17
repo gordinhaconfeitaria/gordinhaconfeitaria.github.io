@@ -3,7 +3,7 @@
    v1 (16/12/2026), feito a partir do DM Espetinho v67, com:
    - pagamento só na entrega/retirada (Pix na maquininha, cartão, dinheiro). Sem Pix pelo app.
    - termos de uso + política de privacidade (aceite guardado no servidor), CPF opcional para a nota.
-   - entrega só das 14h30 às 19h30 (retirada das 8h às 20h).
+   - segunda a sábado: retirada das 8h às 20h e entrega das 14h30 às 19h30. Domingo fechado.
    - painel no computador com impressão automática pelo cabo (Chrome em modo quiosque).
    ============================================================================ */
 'use strict';
@@ -175,8 +175,8 @@ function seed(){
     {id:'bebidas',nome:'Bebidas',ordem:5,oculta:false}
   ];
   S = {
-    loja:{ nome:'Gordinha Confeitaria', pausado:false, janelas:[['08:00','20:00']], janelaEntrega:['14:30','19:30'], entregaPausada:false,
-      horario:'Todos os dias · 8h às 20h', endereco:'Rua Sebastião Camargo Corrêa, 24, Novo Horizonte, Breu Branco/PA', whats:'(94) 99276-9745',
+    loja:{ nome:'Gordinha Confeitaria', pausado:false, janelas:[['08:00','20:00']], janelaEntrega:['14:30','19:30'], diasEntrega:[1,2,3,4,5,6], entregaPausada:false,
+      horario:'Segunda a sábado · 8h às 20h', diasLoja:[1,2,3,4,5,6], endereco:'Rua Sebastião Camargo Corrêa, 24, Novo Horizonte, Breu Branco/PA', whats:'(94) 99276-9745',
       instagram:'@a_gordinha_confeitaria', banner:'', taxaEntrega:0, prazoEntrega:'40-60 min',
       minPedido:0, retirada:true, aceitaPix:true, aceitaDinheiro:true, aceitaCartao:true },
     categorias:categorias, produtos:produtos, bairros:[],
@@ -397,7 +397,28 @@ function telValido(t){ return String(t||'').replace(/\D/g,'').length>=10; }
 var DEFAULT_JANELAS=[['08:00','20:00']];          // loja/retirada
 var DEFAULT_JANELA_ENTREGA=['14:30','19:30'];      // entregas (os donos podem mudar no painel)
 function janelaEntrega(){ var j=S.loja&&S.loja.janelaEntrega; return (j&&j.length===2)?j:DEFAULT_JANELA_ENTREGA; }
-function txtJanelaEntrega(){ var j=janelaEntrega(); return 'das '+fmtHora(j[0])+' às '+fmtHora(j[1]); }
+/* dias da semana (0=dom ... 6=sáb). Pedido dos donos (17/12/2026): loja e entregas de SEGUNDA A SÁBADO, DOMINGO FECHADO.
+   Os donos mudam no painel: Horários (diasLoja) e Entregas (diasEntrega). O servidor confere de novo. */
+var DEFAULT_DIAS_LOJA=[1,2,3,4,5,6], DEFAULT_DIAS_ENTREGA=[1,2,3,4,5,6];
+var NOMES_DIA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function diasValidos_(d,padrao){
+  if(Array.isArray(d)){ var v=d.map(Number).filter(function(n,i,a){ return n>=0&&n<=6&&Math.floor(n)===n&&a.indexOf(n)===i; }).sort(); if(v.length) return v; }
+  return padrao;
+}
+function diasLoja(){ return diasValidos_(S.loja&&S.loja.diasLoja, DEFAULT_DIAS_LOJA); }
+function diasEntrega(){ var l=diasLoja(); return diasValidos_(S.loja&&S.loja.diasEntrega, DEFAULT_DIAS_ENTREGA).filter(function(n){ return l.indexOf(n)>=0; }); }   // só entrega em dia que a loja abre
+function lojaHoje_(){ return diasLoja().indexOf(diaSemanaLoja())>=0; }
+function txtDiasEntrega(){ return txtDias_(diasEntrega()); }
+function txtDias_(d){
+  if(!d.length) return 'nenhum dia'; if(d.length===7) return 'todos os dias';
+  var seg=d.map(function(n){ return (n+6)%7; }).sort();   // semana começando na segunda (0=seg ... 6=dom)
+  var corrido=seg.every(function(n,i){ return i===0 || n===seg[i-1]+1; });
+  var nome=function(k){ return NOMES_DIA[(k+1)%7]; };
+  if(corrido && seg.length>=3) return 'de '+nome(seg[0])+' a '+nome(seg[seg.length-1]);
+  var ns=seg.map(nome); return (ns.length>1? ns.slice(0,-1).join(', ')+' e '+ns[ns.length-1] : ns[0]);
+}
+function entregaHoje_(){ return diasEntrega().indexOf(diaSemanaLoja())>=0; }
+function txtJanelaEntrega(){ var j=janelaEntrega(); var dias=txtDiasEntrega(); return (dias==='todos os dias'?'':dias+', ')+'das '+fmtHora(j[0])+' às '+fmtHora(j[1]); }
 function hm(s){ var p=String(s||'0:0').split(':'); return (parseInt(p[0],10)||0)*60+(parseInt(p[1],10)||0); }
 function janelasLoja(){ var j=S.loja&&S.loja.janelas; return (j&&j.length)?j:DEFAULT_JANELAS; }
 function agoraMinLoja(){
@@ -406,7 +427,6 @@ function agoraMinLoja(){
     var p=s.split(':'); return (parseInt(p[0],10)||0)*60+(parseInt(p[1],10)||0);
   }catch(e){ var d=new Date(); return d.getHours()*60+d.getMinutes(); }
 }
-var DIAS_SEMANA_FECHADOS = [];        // dias da semana SEMPRE fechados (0=dom,1=seg,...). Desde 07/11/2026 abre todo dia (Seg a Dom); antes fechava a segunda ([1]).
 var DIAS_FECHADOS = [];               // dias fechados PONTUAIS (ISO, fuso Belém) — feriados/folgas avulsas. Ex.: '2026-12-25'.
 function hojeISO_(){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }catch(e){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); } }
 function diaSemanaLoja(){ try{ var s=new Intl.DateTimeFormat('en-US',{timeZone:'America/Belem',weekday:'short'}).format(new Date()); return {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[s]; }catch(e){ return new Date().getDay(); } }
@@ -431,6 +451,7 @@ function entregaAberta(){
   if(!lojaAberta()) return false;
   if(_srvLoja && _srvLoja.entrega!==null && Date.now()-_srvLoja.t<60000) return _srvLoja.entrega;
   if(S.loja && S.loja.entregaPausada) return false;
+  if(!entregaHoje_()) return false;   // sábado e domingo: só retirada
   var j=janelaEntrega(), m=agoraMinLoja();
   return m>=hm(j[0]) && m<hm(j[1]);
 }
@@ -448,7 +469,7 @@ function lojaAberta(){
   if(_srvLoja && Date.now()-_srvLoja.t<60000) return _srvLoja.aberta;   // resposta do servidor de até 1 min atrás
   var l=S.loja||{};
   if(pausaVale(l)) return false;
-  if(DIAS_SEMANA_FECHADOS.indexOf(diaSemanaLoja())>=0) return false;   // dia da semana fechado (segunda) -> não finaliza pedido
+  if(!lojaHoje_()) return false;   // domingo (dia sem funcionamento) -> não finaliza pedido
   if(fechadoHoje_()) return false;   // dia fechado pontual (feriado/folga) -> igual fora do horário
   var m=agoraMinLoja(), js=janelasLoja();
   for(var i=0;i<js.length;i++){ var a=hm(js[i][0]), b=hm(js[i][1]);
@@ -456,7 +477,8 @@ function lojaAberta(){
   return false;
 }
 function fmtHora(s){ var p=String(s).split(':'); var mm=p[1]||'00'; return mm==='00'?(parseInt(p[0],10)+'h'):(parseInt(p[0],10)+'h'+mm); }
-function fmtJanelas(js){ js=js||janelasLoja(); return 'Todos os dias · '+js.map(function(w){return fmtHora(w[0])+'-'+fmtHora(w[1]);}).join(' e '); }
+function fmtJanelas(js,dias){ js=js||janelasLoja(); var t=txtDias_(dias||diasLoja()); t=t.replace(/^de /,''); t=t.charAt(0).toUpperCase()+t.slice(1);
+  return t+' · '+(js.length===1? fmtHora(js[0][0])+' às '+fmtHora(js[0][1]) : js.map(function(w){return fmtHora(w[0])+'-'+fmtHora(w[1]);}).join(' e ')); }
 var _lastOpen=null;
 function clockWatch(){ try{ var o=lojaAberta(); if(_lastOpen===null){ _lastOpen=o; } else if(o!==_lastOpen){ _lastOpen=o; render(); } }catch(e){} }
 function descontoValor(sub){ return UI.cupom&&UI.cupom.pct ? Math.round(sub*UI.cupom.pct*100)/100 : 0; }
@@ -596,10 +618,10 @@ function cliHome(){
   var l=S.loja;
   var h='<div class="hero"><div class="hero-tx"><div class="eyebrow">'+ic('pin')+' Breu Branco / PA</div>'+
      '<h1>'+esc(l.nome)+'</h1><p>Bolos no pote, fatias, doces e salgados. Retire na loja ou receba em casa.</p>'+
-     '<div class="storebar"><span class="dot '+(lojaAberta()?'on':'off')+'"></span>'+(lojaAberta()?'Aberto · '+esc(l.horario):'Fechado agora · '+esc(l.horario))+'</div></div>'+
+     '<div class="storebar"><span class="dot '+(lojaAberta()?'on':'off')+'"></span>'+(lojaAberta()?'Aberto · '+esc(fmtJanelas()):'Fechado agora · '+esc(fmtJanelas()))+'</div></div>'+
      '<img class="hero-logo" src="assets/logo-gordinha.jpg" alt=""></div>';
-  if(!lojaAberta()) h+='<div class="notice warn">'+ic('clock')+'<div>A loja está <strong>fechada agora</strong>. Você pode ver o cardápio e montar o pedido; a finalização abre no horário: '+esc(l.horario)+'.</div></div><div class="sp"></div>';
-  else if(!entregaAberta()) h+='<div class="notice info">'+ic('delivery')+'<div><strong>Entregas '+esc(txtJanelaEntrega())+'.</strong> Agora você já pode pedir para <strong>retirar na loja</strong>.</div></div><div class="sp"></div>';
+  if(!lojaAberta()) h+='<div class="notice warn">'+ic('clock')+'<div>'+(lojaHoje_()?'A loja está <strong>fechada agora</strong>.':'<strong>Hoje a loja não abre.</strong>')+' Você pode ver o cardápio e montar o pedido; a finalização abre no horário: '+esc(fmtJanelas())+'.</div></div><div class="sp"></div>';
+  else if(!entregaAberta()) h+='<div class="notice info">'+ic('delivery')+'<div>'+(entregaHoje_()?'':'<strong>Hoje não tem entrega.</strong> ')+'<strong>Entregas '+esc(txtJanelaEntrega())+'.</strong> Agora você já pode pedir para <strong>retirar na loja</strong>.</div></div><div class="sp"></div>';
   // encomendas e bolos personalizados: atendimento humano no WhatsApp (pedido dos donos)
   h+='<div class="encomenda"><div class="enc-ic">'+ic('gift')+'</div><div class="enc-b"><div class="enc-t">Bolo personalizado ou encomenda?</div>'+
      '<div class="enc-d">Fale com a gente no WhatsApp: a gente monta do seu jeito.</div></div>'+
@@ -756,12 +778,12 @@ function cliReceber(){
   var ent=entregaAberta();
   return backCli('carrinho')+'<div class="pagehead"><h2>Como receber?</h2><p>Escolha entrega ou retirada na loja.</p></div>'+
     '<div class="bigopt'+(ent?'':' off')+'" data-action="chk-modo" data-m="delivery"><div class="bo-ic">'+ic('delivery')+'</div><div><div class="bo-t">Entrega</div><div class="bo-s">'+
-      (ent?'Levamos até o seu endereço · taxa por bairro':'Indisponível agora · entregas '+esc(txtJanelaEntrega()))+'</div></div></div>'+
+      (ent?'Levamos até o seu endereço · taxa por bairro':(entregaHoje_()?'Indisponível agora':'Hoje não tem entrega')+' · entregas '+esc(txtJanelaEntrega()))+'</div></div></div>'+
     (S.loja.retirada!==false?'<div class="bigopt" data-action="chk-modo" data-m="retirada"><div class="bo-ic">'+ic('store')+'</div><div><div class="bo-t">Retirar na loja</div><div class="bo-s">'+esc(S.loja.endereco)+' · sem taxa</div></div></div>':'');
 }
 // pop-up pedido pelos donos: fora do horário de entrega, avisa e oferece a retirada
 function avisoEntregaFechada_(){
-  var motivo=(S.loja&&S.loja.entregaPausada)?'As entregas estão pausadas no momento.':'As entregas funcionam '+txtJanelaEntrega()+'.';
+  var motivo=(S.loja&&S.loja.entregaPausada)?'As entregas estão pausadas no momento.':(entregaHoje_()?'':'Hoje não tem entrega. ')+'As entregas funcionam '+txtJanelaEntrega()+'.';
   modal('<div class="center">'+ic('delivery','xl gold')+'<h2 style="margin-top:6px">Entregas indisponíveis</h2>'+
     '<p style="color:var(--text2)">'+esc(motivo)+'<br>Você pode fazer o pedido agora e <strong>retirar na loja</strong>.</p></div>'+
     '<div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="chk-modo" data-m="retirada">'+ic('store')+' Retirar na loja</button>'+
@@ -1434,9 +1456,12 @@ function admEntregas(){
       '<button class="btn btn-ghost" data-action="adm-bairro-rm" data-i="'+i+'" aria-label="Remover">'+ic('trash')+'</button></div>';
   }).join('');
   return '<div class="pagehead"><h2>Entregas</h2><p>Horário, bairros, taxas e retirada</p></div>'+
-    '<div class="notice '+(ent?'info':'warn')+'">'+ic('delivery')+'<div>Agora as entregas estão <strong>'+(ent?'ABERTAS':'FECHADAS')+'</strong>. Fora do horário, o cliente vê "Entregas indisponíveis" e pode pedir para retirar.</div></div>'+
+    '<div class="notice '+(ent?'info':'warn')+'">'+ic('delivery')+'<div>Agora as entregas estão <strong>'+(ent?'ABERTAS':'FECHADAS')+'</strong>. Fora do horário e nos dias sem entrega, o cliente vê "Entregas indisponíveis" e pode pedir para retirar.</div></div>'+
     '<div class="bigopt'+(l.entregaPausada?' sel':'')+'" data-action="adm-toggle-entregas"><div class="bo-ic">'+ic(l.entregaPausada?'x':'delivery')+'</div><div><div class="bo-t">'+(l.entregaPausada?'ENTREGAS PAUSADAS':'Entregas seguindo o horário')+'</div><div class="bo-s">'+(l.entregaPausada?'Toque para reabrir as entregas':'Toque para pausar só as entregas (ex.: sem motoboy). A retirada continua.')+'</div></div></div>'+
-    '<div class="card"><div class="field" style="display:flex;gap:8px"><div style="flex:1"><label>Entregas a partir de</label><input type="time" id="ent-ini" value="'+esc(j[0])+'"></div>'+
+    '<div class="card"><div class="field"><label>Dias de entrega</label><div class="filters" id="ent-dias">'+
+      [1,2,3,4,5,6,0].map(function(n){ return '<button type="button" class="chip'+(diasEntrega().indexOf(n)>=0?' on':'')+'" data-action="adm-ent-dia" data-d="'+n+'">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][n]+'</button>'; }).join('')+
+      '</div><div class="muted small2" style="margin-top:6px">Nos dias desmarcados o cliente só pode retirar na loja.</div></div>'+
+      '<div class="field" style="display:flex;gap:8px"><div style="flex:1"><label>Entregas a partir de</label><input type="time" id="ent-ini" value="'+esc(j[0])+'"></div>'+
       '<div style="flex:1"><label>Até</label><input type="time" id="ent-fim" value="'+esc(j[1])+'"></div></div>'+
     '<div class="field"><label>Taxa padrão (R$), usada quando o bairro não tem taxa própria</label><input id="ent-taxa" inputmode="decimal" value="'+esc(l.taxaEntrega)+'"></div>'+
     '<div class="field"><label>Prazo estimado</label><input id="ent-prazo" value="'+esc(l.prazoEntrega||'')+'" placeholder="Ex.: 40-60 min"></div>'+
@@ -1463,7 +1488,10 @@ function admHorarios(){
   }).join('');
   return '<div class="pagehead"><h2>Horários</h2></div>'+
     '<div class="notice '+(ab?'info':'warn')+'">'+ic(ab?'checkc':'clock')+'<div>Agora a loja está <strong>'+(ab?'ABERTA':'FECHADA')+'</strong> (horário de Breu Branco/PA). Ela abre e fecha sozinha conforme as janelas abaixo.</div></div>'+
-    '<div class="card"><div class="field"><label>Janelas de funcionamento (todos os dias)</label></div><div id="janelas">'+linhas+'</div>'+
+    '<div class="card"><div class="field"><label>Dias de funcionamento</label><div class="filters" id="loja-dias">'+
+      [1,2,3,4,5,6,0].map(function(n){ return '<button type="button" class="chip'+(diasLoja().indexOf(n)>=0?' on':'')+'" data-action="adm-ent-dia" data-d="'+n+'">'+['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][n]+'</button>'; }).join('')+
+      '</div><div class="muted small2" style="margin-top:6px">Nos dias desmarcados a loja fica fechada o dia todo (sem retirada e sem entrega).</div></div>'+
+    '<div class="field"><label>Janelas de funcionamento (nos dias marcados)</label></div><div id="janelas">'+linhas+'</div>'+
     '<button class="btn btn-ghost btn-block" data-action="adm-jan-add">'+ic('plus')+' Adicionar horário</button>'+
     '<div class="sp"></div><button class="btn btn-primary btn-block" data-action="adm-save-horarios">Salvar horários</button></div>'+
     '<div class="bigopt'+(pausaVale(l)?' sel':'')+'" data-action="adm-toggle-pausa"><div class="bo-ic">'+ic(pausaVale(l)?'x':'checkc')+'</div><div><div class="bo-t">'+(pausaVale(l)?'PAUSADA até '+horaPausa(l)+' (volta sozinha)':'Seguindo o horário automático')+'</div><div class="bo-s">'+(pausaVale(l)?'Toque para reabrir agora':'Toque para fechar agora. A pausa acaba sozinha no fim do turno')+'</div></div></div>'+
@@ -2129,19 +2157,26 @@ on('cat-oculta',function(d){ var c=cat(d.id); c.oculta=!c.oculta; saveCfg(); ren
 on('adm-save-entregas',function(){ if(!needAdmin())return;
   var ini=$('ent-ini').value, fim=$('ent-fim').value;
   if(!ini||!fim||hm(ini)>=hm(fim)){ toast('Confira o horário das entregas (início antes do fim)','err'); return; }
-  S.loja.janelaEntrega=[ini,fim];
+  var dias=[].map.call(document.querySelectorAll('#ent-dias .chip.on'),function(x){ return +x.getAttribute('data-d'); }).sort();
+  if(!dias.length){ toast('Marque pelo menos um dia de entrega (para parar as entregas, use "Pausar entregas")','err'); return; }
+  S.loja.janelaEntrega=[ini,fim]; S.loja.diasEntrega=dias;
   S.loja.taxaEntrega=parseFloat(String($('ent-taxa').value).replace(',','.'))||0; S.loja.prazoEntrega=$('ent-prazo').value;
   S.bairros=lerBairrosForm_(); _srvLoja=null;
   saveCfg().then(function(ok){ toast(ok===false?'NÃO salvou: confira a internet':'Entregas salvas', ok===false?'err':'ok'); render(); }); });
 on('adm-bairro-add',function(){ if(!needAdmin())return; var atuais=$('bx-n0')?lerBairrosForm_():(S.bairros||[]); atuais.push({nome:'',taxa:null,min:0}); S.bairros=atuais; render(); var i=$('bx-n'+(atuais.length-1)); if(i) i.focus(); });
 on('adm-bairro-rm',function(d){ if(!needAdmin())return; var atuais=lerBairrosForm_(); var nomes=[]; for(var i=0;;i++){ var n=$('bx-n'+i); if(!n) break; nomes.push(n.value.trim()); } var alvo=nomes[+d.i]; S.bairros=atuais.filter(function(b){ return b.nome!==alvo; }); render(); });
 on('adm-toggle-entregas',function(){ if(!needAdmin())return; S.loja.entregaPausada=!S.loja.entregaPausada; _srvLoja=null; toast(S.loja.entregaPausada?'Entregas pausadas: os clientes só podem retirar':'Entregas reabertas', S.loja.entregaPausada?'info':'ok'); saveCfg().then(function(){ render(); }); render(); });
+on('adm-ent-dia',function(d,t){ t.classList.toggle('on'); });   // só marca na tela; grava no "Salvar entregas" (não apaga o que foi digitado)
 on('adm-toggle-retirada',function(){ S.loja.retirada=(S.loja.retirada===false); render(); });
 on('adm-toggle-pausa',function(){ if(!needAdmin())return; S.loja.pausado=!pausaVale(S.loja); delete S.loja.pausaAte; _srvLoja=null; saveCfg().then(function(){ render(); }); toast(S.loja.pausado?'Loja pausada até o fim deste turno (volta sozinha)':'Loja reaberta: seguindo o horário automático', S.loja.pausado?'info':'ok'); render(); });
 function _janelasAtuais(){ var js=(S.loja.janelas&&S.loja.janelas.length)?S.loja.janelas:DEFAULT_JANELAS; return js.map(function(w){return [w[0],w[1]];}); }
-on('adm-jan-add',function(){ if(!needAdmin())return; var js=_janelasAtuais(); js.push(['18:00','23:00']); S.loja.janelas=js; render(); });
-on('adm-jan-rm',function(d){ if(!needAdmin())return; var js=_janelasAtuais(); js.splice(+d.i,1); S.loja.janelas=js; render(); });
-on('adm-save-horarios',function(){ if(!needAdmin())return; var js=[]; for(var i=0;;i++){ var a=$('jr-a'+i), b=$('jr-b'+i); if(!a||!b) break; if(a.value&&b.value) js.push([a.value,b.value]); } if(!js.length){ toast('Adicione pelo menos uma janela de horário','err'); return; } S.loja.janelas=js; S.loja.horario=fmtJanelas(js); saveCfg(); toast('Horários salvos','ok'); render(); });
+function guardaDiasLoja_(){ var dl=[].map.call(document.querySelectorAll('#loja-dias .chip.on'),function(x){ return +x.getAttribute('data-d'); }).sort(); if(dl.length) S.loja.diasLoja=dl; }   // não perde os dias marcados ao adicionar/remover janela
+on('adm-jan-add',function(){ if(!needAdmin())return; guardaDiasLoja_(); var js=_janelasAtuais(); js.push(['18:00','23:00']); S.loja.janelas=js; render(); });
+on('adm-jan-rm',function(d){ if(!needAdmin())return; guardaDiasLoja_(); var js=_janelasAtuais(); js.splice(+d.i,1); S.loja.janelas=js; render(); });
+on('adm-save-horarios',function(){ if(!needAdmin())return; var js=[]; for(var i=0;;i++){ var a=$('jr-a'+i), b=$('jr-b'+i); if(!a||!b) break; if(a.value&&b.value) js.push([a.value,b.value]); } if(!js.length){ toast('Adicione pelo menos uma janela de horário','err'); return; }
+  var dl=[].map.call(document.querySelectorAll('#loja-dias .chip.on'),function(x){ return +x.getAttribute('data-d'); }).sort();
+  if(!dl.length){ toast('Marque pelo menos um dia de funcionamento','err'); return; }
+  S.loja.diasLoja=dl; S.loja.janelas=js; S.loja.horario=fmtJanelas(js,dl); _srvLoja=null; saveCfg(); toast('Horários salvos','ok'); render(); });
 on('adm-toggle-pag',function(d){ S.loja[d.k]=(S.loja[d.k]===false); render(); });
 on('adm-save-pag',function(){ if(!needAdmin())return; if(S.loja.aceitaPix===false&&S.loja.aceitaCartao===false&&S.loja.aceitaDinheiro===false){ toast('Deixe pelo menos uma forma de pagamento','err'); return; } saveCfg(); toast('Pagamentos salvos','ok'); });
 on('adm-test-print',function(){ var demo={id:'#TESTE',dia:hoje(),criadoEm:nowHM(),tipo:'delivery',nome:'Cliente Teste',tel:'(94) 90000-0000',end:'Rua de Teste, 10',bairro:'Novo Horizonte',ref:'Perto da praça',itens:[{qty:2,nome:'Bolo no pote',sabor:'Ninho com morango',preco:14,adics:[],obs:''},{qty:1,nome:'Pão de queijo recheado',sabor:'Frango com catupiry',preco:9,adics:[{nome:'Catupiry extra',qty:1,preco:2}],obs:'bem quentinho'}],subtotal:37,taxa:6,total:43,pay:{label:'Dinheiro',troco:'50'},cpfNaNota:true,obs:'Interfone quebrado, ligar'}; imprimirCupom(demo,false); });
