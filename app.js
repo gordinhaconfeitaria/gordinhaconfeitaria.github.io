@@ -570,7 +570,7 @@ function confirmar(titulo,texto,acaoLabel,cb,perigo){
    ============================================================================ */
 function cliLogin(){
   var L=UI.login||{};
-  return loginMoldura_('cli','<h1>Gordinha Confeitaria</h1><p>Entre com seu nome e WhatsApp para pedir. Primeiro acesso? A gente cria sua conta na hora.</p>',
+  return loginMoldura_('cli','<h1>Gordinha Confeitaria</h1>',
     '<h2>Acesse sua conta</h2><p class="lg2-sub">Seu nome e WhatsApp, sem senha.</p>'+
     '<div class="field"><label>'+ic('user')+' Nome completo</label><input data-oninput="cli-login-f" data-k="nome" value="'+esc(L.nome||'')+'" placeholder="Nome e sobrenome" autocomplete="name"></div>'+
     '<div class="field"><label>'+ic('chat')+' WhatsApp</label><input inputmode="tel" data-oninput="cli-login-f" data-k="whats" value="'+esc(L.whats||'')+'" placeholder="(94) 9...." autocomplete="tel"></div>'+
