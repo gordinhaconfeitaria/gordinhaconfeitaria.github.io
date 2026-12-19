@@ -12,7 +12,8 @@ var MEKEY = 'gordinha_me';           // perfil do cliente (local, não sincroniz
 var APP_MODE = (typeof window!=='undefined' && window.GD_APP==='admin') ? 'admin' : 'cliente';
 var REVKEY = 'gordinha_rev';          // token de versão: muda a cada gravação, pra detectar mudança de outra aba/PWA
 var CARTKEY = 'gordinha_cart';        // carrinho do cliente (local, sobrevive ao recarregar)
-var ADMKEY = 'gordinha_adm';          // sessão do painel (token do servidor, 30 dias)
+var ADMKEY = 'gordinha_adm';          // sessão do painel (token do servidor): vale 8 horas e renova sozinha enquanto o painel está aberto
+var ADM_SESSAO_MS = 8*3600e3;
 var CHKKEY = 'gordinha_chk';          // estado do checkout (retomar na mesma tela se o app recarregar ao voltar do WhatsApp)
 var lastRev = null;
 var _cardRev = null;     // versão do CARDÁPIO (canal leve): muda só quando o dono edita o cardápio
@@ -37,7 +38,10 @@ function apiCall(method,path,body,auth){
   if(auth){ var t=(APP_MODE==='admin')?admToken_():cliToken_(); if(t) h['authorization']='Bearer '+t; }
   return window.fetch(API_BASE+path,{method:method,cache:'no-store',headers:h,body:(body!==undefined?JSON.stringify(body):undefined)})
     .then(function(r){ return r.json().then(function(j){ return {status:r.status,json:j}; },function(){ return {status:r.status,json:null}; }); })
-    .then(function(res){ if(res.status===401 && auth) sessaoInvalida_(); return res; })
+    .then(function(res){
+      if(auth && APP_MODE==='admin'){ if(res.status===401) confirmarSessaoAdm_(); else if(res.status>=200&&res.status<300) renovarSessaoLocal_(); }   // v7: 401 avulso não derruba o painel
+      else if(res.status===401 && auth) sessaoInvalida_();
+      return res; })
     .catch(function(){ return {status:0,json:null}; });
 }
 function apiGet(path,auth){ return apiCall('GET',path,undefined,auth).then(function(r){ return (r.status>=200&&r.status<300)?r.json:null; }); }
@@ -49,6 +53,26 @@ function sessaoInvalida_(){
   if(APP_MODE==='admin'){
     if(UI.adm&&UI.adm.logged){ UI.adm.logged=false; UI.adm.user=null; UI.adm.order=null; UI.adm.mais=null; limparSessaoAdm_(); render(); if(!_avisouSessao){ _avisouSessao=true; toast('Sua sessão terminou. Entre de novo com usuário e senha.','err'); setTimeout(function(){ _avisouSessao=false; },5000); } }
   } else { try{ localStorage.removeItem(CLITOKKEY); }catch(e){} }
+}
+/* v7 (19/12): o painel não cai à toa.
+   - um 401 avulso NÃO desloga: antes, pergunta ao servidor (/admin/eu) se a sessão do painel ainda vale;
+   - a sessão vale 8 horas e renova sozinha enquanto o painel está aberto (o computador do balcão não cai no meio do expediente);
+   - fechado ou parado por mais de 8 horas, pede o login de novo. */
+function renovarSessaoLocal_(exp){ try{ var s=JSON.parse(localStorage.getItem(ADMKEY)||'null'); if(s&&s.token){ s.exp=Number(exp)||(Date.now()+ADM_SESSAO_MS); localStorage.setItem(ADMKEY, JSON.stringify(s)); } }catch(e){} }
+var _confSessao=null;
+function confirmarSessaoAdm_(){
+  if(_confSessao) return _confSessao;
+  var t=admToken_();
+  var p=t ? window.fetch(API_BASE+'/admin/eu',{cache:'no-store',headers:{authorization:'Bearer '+t}}).then(function(r){ return r.status; },function(){ return 0; }) : Promise.resolve(401);
+  _confSessao=p.then(function(st){ _confSessao=null; if(st===401) sessaoInvalida_(); else if(st>=200&&st<300) renovarSessaoLocal_(); });
+  return _confSessao;
+}
+var _ultSessaoPing=0;
+function manterSessaoAdm_(forcar){   // a cada 10 min e quando a janela volta: renova as 8 horas no servidor
+  if(APP_MODE!=='admin' || !CLOUD || PREVIEW || !(UI.adm&&UI.adm.logged)) return;
+  if(!forcar && Date.now()-_ultSessaoPing<60000) return;
+  _ultSessaoPing=Date.now();
+  apiCall('GET','/admin/eu',undefined,true).then(function(r){ if(r.status===200 && r.json && r.json.expira) renovarSessaoLocal_(r.json.expira); });
 }
 // modo vitrine: abrir com ?preview=1 mostra o cardápio do código (seed) SEM tocar na nuvem nem no site real
 var PREVIEW = (typeof location!=='undefined') && /[?&]preview=1/.test((location.search||''));
@@ -311,12 +335,12 @@ function msgErroLoginCli_(e){
   return 'Não consegui entrar agora. Tente de novo em instantes.';
 }
 function cloudCliUpsert(){
-  if(!CLOUD || !estaLogado()) return;
+  if(APP_MODE==='admin' || !CLOUD || !estaLogado()) return;
   var me=UI.me;
   garantirTokenCliente_(me.tel,me.nome).then(function(g){ if(g.ok) apiPut('/cliente',{nome:me.nome||'',enderecos:me.enderecos||[]}).then(function(r){ if(r&&r.cliente){ contaDoServidor_(r.cliente); persistLocal(); } }); });
 }
 function refreshCliente(){
-  if(!CLOUD||!estaLogado()) return;
+  if(APP_MODE==='admin' || !CLOUD || !estaLogado()) return;   // v7: o painel nunca mexe na conta do cliente (era isso que deslogava o painel no Alt+Tab e ao escolher foto)
   garantirTokenCliente_(UI.me.tel,UI.me.nome).then(function(g){ return g.ok ? apiGet('/cliente/me',true) : null; }).then(function(cli){
     if(!cli) return;
     var ae=(typeof document!=='undefined')&&document.activeElement;
@@ -2048,7 +2072,7 @@ on('adm-login',function(){
     if(res.status===0){ toast('Sem conexão com o servidor. Confira a internet.','err'); return; }
     if(res.status!==200 || !r || !r.token){ toast('Usuário ou senha inválidos','err'); return; }
     var acc={user:r.usuario,nome:r.nome,papel:r.papel};
-    salvarSessaoAdm_(acc,r.token,r.expira);   // fica logado neste aparelho (30 dias ou até sair)
+    salvarSessaoAdm_(acc,r.token,r.expira);   // fica logado neste aparelho: 8 horas, renovadas enquanto o painel está aberto
     UI.adm.logged=true; UI.adm.user=acc; UI.adm.tab='visao'; UI.adm.order=null; UI.adm.mais=null;
     audit('Entrou no painel',''); render(); pedirWakeLock_(); btpAutoReconnect_();
     lastRev=null; cloudPull();   // agora sim baixa os pedidos (só com login)
@@ -2352,7 +2376,7 @@ function initUI(){
 }
 /* ---- Sessão do painel: fica salva no aparelho (30 dias ou até sair) ---- */
 // A sessão é um token emitido pelo SERVIDOR depois de conferir a senha (vale 30 dias ou até sair). O servidor pode derrubá-la a qualquer hora.
-function salvarSessaoAdm_(acc,token,exp){ try{ localStorage.setItem(ADMKEY, JSON.stringify({user:acc.user, nome:acc.nome, papel:acc.papel, token:token, exp:exp||(Date.now()+30*864e5)})); }catch(e){} }
+function salvarSessaoAdm_(acc,token,exp){ try{ localStorage.setItem(ADMKEY, JSON.stringify({user:acc.user, nome:acc.nome, papel:acc.papel, token:token, exp:exp||(Date.now()+ADM_SESSAO_MS)})); }catch(e){} }
 function limparSessaoAdm_(){ try{ localStorage.removeItem(ADMKEY); }catch(e){} }
 function restaurarSessaoAdm_(){
   if(APP_MODE!=='admin' || (UI.adm&&UI.adm.logged)) return;
@@ -2372,7 +2396,7 @@ function pedirWakeLock_(){
 function soltarWakeLock_(){ try{ if(_wakeLock){ _wakeLock.release(); _wakeLock=null; } }catch(e){} }
 /* ---- Reconexão automática da impressora quando o navegador já a autorizou antes (best-effort, sem janela) ---- */
 function btpAutoReconnect_(){ return; }
-function admOnReady_(){ if(APP_MODE!=='admin') return; pedirWakeLock_(); btpAutoReconnect_(); }
+function admOnReady_(){ if(APP_MODE!=='admin') return; pedirWakeLock_(); btpAutoReconnect_(); manterSessaoAdm_(); }
 function boot(){
   initUI(); seed();
   var restored=load();
@@ -2492,6 +2516,7 @@ function cloudBoot(){
   pullCardapio();                 // cardápio na hora (canal leve)
   setInterval(cloudPull, 5000);   // pedidos: a cada 5s (puxa só o rev; baixa o estado só quando muda)
   setInterval(pullCardapio, 4000);// cardápio (esgotado/disponível): a cada 4s, leve e independente dos pedidos
+  if(APP_MODE==='admin') setInterval(function(){ manterSessaoAdm_(true); }, 10*60000);   // v7: renova a sessão de 8h enquanto o painel está aberto
 }
 
 if(CLOUD && !PREVIEW){
