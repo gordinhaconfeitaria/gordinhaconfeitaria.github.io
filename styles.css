@@ -793,15 +793,16 @@ h1,h2,h3,h4,.ttl{color:var(--choco)}
 /* ---------- computador ---------- */
 @media(min-width:900px){
   .so-pc{display:inline}
-  .lg2{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,510px);grid-template-rows:auto 1fr;grid-template-areas:"brand card" "doces card";
-    column-gap:clamp(32px,6vw,110px);padding:calc(var(--lgband) + var(--lgdh) + 16px) clamp(28px,7vw,120px) 0}
+  /* marca (logo + nome) e cartão na MESMA linha, centralizados um com o outro e na altura da tela, abaixo da calda (pedido do Eduardo 19/12) */
+  .lg2{display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,510px);grid-template-areas:"brand card";align-content:center;align-items:center;
+    column-gap:clamp(32px,6vw,110px);padding:calc(var(--lgband) + var(--lgdh) + 16px) clamp(28px,7vw,120px) 28px}
   .lg2-brand{grid-area:brand;justify-self:center;max-width:640px}
-  .lg2-card{grid-area:card;align-self:center;margin:0 0 32px}   /* o espaço de cima (abaixo da calda) já vem do padding da tela */
-  .lg2-doces{grid-area:doces;align-self:end;justify-self:start;height:clamp(230px,44vh,440px);width:auto;max-width:calc(100% + clamp(28px,7vw,120px));
-    margin-left:calc(-1 * clamp(28px,7vw,120px));
+  .lg2-card{grid-area:card;margin:0}
+  /* bolo solto no canto de baixo, atrás da marca; a altura acompanha a tela para não encostar no nome */
+  .lg2-doces{position:absolute;left:0;bottom:0;height:clamp(170px,calc(64vh - 230px),440px);width:auto;max-width:46vw;object-fit:cover;object-position:left bottom;
     -webkit-mask-image:linear-gradient(to top,#000 70%,transparent),linear-gradient(to left,transparent,#000 22%);-webkit-mask-composite:source-in;
     mask-image:linear-gradient(to top,#000 70%,transparent),linear-gradient(to left,transparent,#000 22%);mask-composite:intersect}
-  .lg2-coracao{left:clamp(40px,11vw,190px);top:calc(var(--lgband) + var(--lgdh) + 50px)}
+  .lg2-coracao{left:clamp(40px,11vw,190px);top:calc(50% - 70px)}
 }
 @media(min-width:1400px) and (min-height:860px){
   .lg2{grid-template-columns:minmax(0,1fr) minmax(480px,580px)}
@@ -814,7 +815,6 @@ h1,h2,h3,h4,.ttl{color:var(--choco)}
   .lg2{padding-top:calc(var(--lgband) + var(--lgdh) + 10px)}
   .lg2-selo{width:146px;height:146px} .lg2 h1{font-size:46px;margin-top:14px} .lg2-brand p{font-size:19px}
   .lg2-card{padding:30px 36px 32px} .lg2 .field{margin-bottom:14px} .lg2-head{margin-bottom:18px}
-  .lg2-doces{height:clamp(190px,calc(44vh - 48px),400px)}   /* compensa o selo mais baixo (abaixo da calda) sem criar rolagem */
 }
 /* ---------- celular ---------- */
 @media(max-width:899px){
