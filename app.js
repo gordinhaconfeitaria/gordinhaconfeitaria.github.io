@@ -679,6 +679,34 @@ function menuInner(){
   });
   return out||'<div class="empty">Sem produtos nesta categoria.</div>';
 }
+/* v8 (19/12): quantidade disponível. Vazio = sem limite. Cada pedido desconta no servidor; chegou a 0, esgota sozinho. */
+function temEstoque(p){ return !!p && p.estoque!==null && p.estoque!==undefined && p.estoque!=='' && isFinite(Number(p.estoque)); }
+function estoqueDe(p){ return temEstoque(p) ? Math.max(0,Math.floor(Number(p.estoque))) : null; }
+var POUCAS_UNIDADES=5;
+// v8b: quantidade também por SABOR (estoqueSab) e por OPÇÃO (variacao.estoque; o preço base usa estoqueBase)
+function ctlQ(v){ return v!==null && v!==undefined && v!=='' && isFinite(Number(v)); }
+function nQ(v){ return ctlQ(v) ? Math.max(0,Math.floor(Number(v))) : null; }
+function qtdSab(p,s){ return nQ((p.estoqueSab||{})[s]); }
+function qtdOpt(p,v){ return v ? (v._base ? nQ(p.estoqueBase) : nQ(v.estoque)) : null; }
+function esgotadoPorEstoque(p){
+  if(!p) return false; var z=function(x){ return ctlQ(x) && nQ(x)<=0; };
+  if(temEstoque(p) && z(p.estoque)) return true;
+  var sb=p.sabores||[]; if(sb.length && sb.every(function(x){ return z((p.estoqueSab||{})[x]); })) return true;
+  var vs=(p.variacoes||[]).filter(Boolean); if(vs.length){ var o=vs.map(function(v){ return v.estoque; }); if(Number(p.preco)>0) o.unshift(p.estoqueBase); if(o.every(z)) return true; }
+  return false;
+}
+function temQtdOpcoes(p){ return !!p && (Object.keys(p.estoqueSab||{}).length>0 || ctlQ(p.estoqueBase) || (p.variacoes||[]).some(function(v){ return v && ctlQ(v.estoque); })); }
+function primeiroSaborDisp(p){ var l=p.sabores||[]; for(var i=0;i<l.length;i++){ if(qtdSab(p,l[i])!==0) return l[i]; } return l[0]||null; }
+function primeiraOpcaoDisp(p,vars){ for(var i=0;i<vars.length;i++){ if(qtdOpt(p,vars[i])!==0) return i; } return 0; }
+function tagRestam_(n){ return (n!=null && n>0 && n<=POUCAS_UNIDADES) ? ' <span class="tag tag-restam">'+(n===1?'Resta 1':'Restam '+n)+'</span>' : ''; }
+function maxQtdSel_(p){
+  var lim=[], n=estoqueDe(p); if(n!=null) lim.push(n);
+  var sab=(p.sabores&&p.sabores.length)?(pdSel.sabor||primeiroSaborDisp(p)):null; if(sab){ var qs=qtdSab(p,sab); if(qs!=null) lim.push(qs); }
+  var vars=pdVars(p); if(vars && vars[pdSel.varIdx]){ var qo=qtdOpt(p,vars[pdSel.varIdx]); if(qo!=null) lim.push(qo); }
+  return lim.length ? Math.min.apply(null,lim) : null;
+}
+function ajustaQtdSel_(p){ var m=maxQtdSel_(p); if(m!=null && pdSel.qty>m) pdSel.qty=Math.max(1,m); }   // o cliente só vê "Restam N" quando é pouco (não expõe a produção do dia)
+function restamTxt_(p){ var n=estoqueDe(p); return (n!=null && n>0 && n<=POUCAS_UNIDADES) ? (n===1?'Resta 1':'Restam '+n) : ''; }
 function prodCard(p){
   var off=p.disp==='esgotado';
   var vs=pdVars(p), temVar=!!vs;
@@ -687,7 +715,7 @@ function prodCard(p){
   return '<div class="prod'+(off?' off':'')+'" '+(off?'':'data-action="cli-prod" data-id="'+p.id+'"')+'>'+
     '<div class="pbody"><div class="pname">'+esc(p.nome)+'</div>'+
     (p.desc?'<div class="pdesc">'+esc(p.desc)+'</div>':'')+
-    '<div class="pprice">'+priceLabel+'</div></div>'+
+    '<div class="pprice">'+priceLabel+(!off&&restamTxt_(p)?' <span class="tag tag-restam">'+restamTxt_(p)+'</span>':'')+'</div></div>'+
     '<div class="pthumb"><img class="pimg" src="'+esc(prodImg(p))+'" alt="">'+
     (off?'<span class="selo">Esgotado</span>':'<button class="padd" data-action="cli-prod" data-id="'+p.id+'" aria-label="Adicionar '+esc(p.nome)+'">'+ic('plus')+'</button>')+'</div></div>';
 }
@@ -742,7 +770,7 @@ function abrirProduto(id, editIdx){
     var vi = vars ? ((it.varBase||!it.varNome) ? 0 : Math.max(0, vars.map(function(v){return v._base?'\u0000':v.nome;}).indexOf(it.varNome))) : -1;
     pdSel={qty:it.qty, varIdx:vi, g:{}, obs:it.obs||'', edit:editIdx, feijao:it.feijao||null, arroz:it.arroz||null, sabor:it.sabor||null};
     (p.grupos||[]).forEach(function(gr,gi){ pdSel.g[gi]={}; gr.itens.forEach(function(gt,ii){ var f=(it.adics||[]).filter(function(a){return a.nome===gt.nome;})[0]; if(f) pdSel.g[gi][ii]=f.qty; }); });
-  } else { pdSel={qty:1, varIdx: vars?0:-1, g:{}, obs:'', edit:null, feijao:null, arroz:null, sabor:null}; }
+  } else { pdSel={qty:1, varIdx: vars?primeiraOpcaoDisp(p,vars):-1, g:{}, obs:'', edit:null, feijao:null, arroz:null, sabor:null}; }
   UI._pdId=id; modal(pdHTML(p));
 }
 function pdBase(p){ var vars=pdVars(p); return vars ? varPreco(vars[pdSel.varIdx]) : p.preco; }
@@ -756,11 +784,12 @@ function pdHTML(p){
   var vars=pdVars(p), varSel = vars ? vars[pdSel.varIdx] : null;
   var h='<img class="pd-img'+(p.foto?' foto':'')+'" src="'+esc(prodImg(p))+'" alt="">'+   // v66: com foto, mostra a foto inteira (antes cortava em 210px de altura)
     '<div class="pd-name">'+esc(p.nome)+'</div>'+(p.desc?'<div class="pd-desc">'+esc(p.desc)+'</div>':'')+
-    '<div class="pd-price">'+money(pdBase(p))+'</div>';
+    '<div class="pd-price">'+money(pdBase(p))+(restamTxt_(p)?' <span class="tag tag-restam">'+restamTxt_(p)+'</span>':'')+'</div>';
   if(vars){
     h+='<div class="grp"><div class="grp-head"><strong>Escolha uma opção</strong><span class="grp-max">obrigatório</span></div>'+
-      vars.map(function(v,i){ var sel=pdSel.varIdx===i;
-        return '<div class="opt'+(sel?' sel':'')+'" data-action="pd-var" data-v="'+i+'"><span class="ck">'+(sel?ic('check'):'')+'</span><span class="oname">'+esc(v.nome)+'</span><span class="oprice">'+money(varPreco(v))+'</span></div>';
+      vars.map(function(v,i){ var sel=pdSel.varIdx===i, q=qtdOpt(p,v);
+        if(q===0) return '<div class="opt off"><span class="ck"></span><span class="oname">'+esc(v.nome)+' <span class="tag">esgotado</span></span><span class="oprice">'+money(varPreco(v))+'</span></div>';
+        return '<div class="opt'+(sel?' sel':'')+'" data-action="pd-var" data-v="'+i+'"><span class="ck">'+(sel?ic('check'):'')+'</span><span class="oname">'+esc(v.nome)+tagRestam_(q)+'</span><span class="oprice">'+money(varPreco(v))+'</span></div>';
       }).join('')+'</div>';
     var inc=varSel?inclusosDe_(varSel):null, fsel=feijaoEscolhido_(inc), asel=arrozEscolhido_(inc);
     if(inc && (inc.lista.length || fsel || asel)){
@@ -777,9 +806,11 @@ function pdHTML(p){
     }
   }
   if(p.sabores && p.sabores.length){
-    var ssel=pdSel.sabor||p.sabores[0];
+    var ssel=pdSel.sabor||primeiroSaborDisp(p);
     h+='<div class="grp"><div class="grp-head"><strong>Escolha o sabor</strong><span class="grp-max">obrigatório</span></div>'+
-      p.sabores.map(function(f){ var s=ssel===f; return '<div class="opt'+(s?' sel':'')+'" data-action="pd-sabor" data-f="'+esc(f)+'"><span class="ck">'+(s?ic('check'):'')+'</span><span class="oname">'+esc(f)+'</span></div>'; }).join('')+'</div>';
+      p.sabores.map(function(f){ var s=ssel===f, q=qtdSab(p,f);
+        if(q===0) return '<div class="opt off"><span class="ck"></span><span class="oname">'+esc(f)+' <span class="tag">esgotado</span></span></div>';
+        return '<div class="opt'+(s?' sel':'')+'" data-action="pd-sabor" data-f="'+esc(f)+'"><span class="ck">'+(s?ic('check'):'')+'</span><span class="oname">'+esc(f)+tagRestam_(q)+'</span></div>'; }).join('')+'</div>';
   }
   (p.grupos||[]).forEach(function(gr,gi){
     if(!gr.itens||!gr.itens.length) return;
@@ -1463,7 +1494,8 @@ function admCardapio(){
     h+='<div class="adm-sec-t">'+esc(c.nome)+' ('+items.length+')'+(c.oculta?' · <span class="tag">oculta</span>':'')+'</div>';
     h+='<div class="padm-grid">'+items.map(function(p){
       var on=p.disp==='disponivel';
-      var nameCell='<div class="pa-b"'+(admin?' data-action="adm-edit-produto" data-id="'+p.id+'" style="cursor:pointer"':'')+'><div class="pa-n">'+esc(p.nome)+(p.disp==='oculto'?' <span class="tag">oculto</span>':p.disp==='esgotado'?' <span class="tag">esgotado</span>':'')+'</div><div class="pa-p">'+money(p.preco)+'</div></div>';
+      var nameCell='<div class="pa-b"'+(admin?' data-action="adm-edit-produto" data-id="'+p.id+'" style="cursor:pointer"':'')+'><div class="pa-n">'+esc(p.nome)+(p.disp==='oculto'?' <span class="tag">oculto</span>':(p.disp==='esgotado'&&!esgotadoPorEstoque(p))?' <span class="tag">esgotado</span>':(p.disp==='esgotado'&&!temEstoque(p))?' <span class="tag tag-qtd zero">acabou</span>':'')+(temEstoque(p)?' <span class="tag tag-qtd'+(estoqueDe(p)<=0?' zero':'')+'">'+(estoqueDe(p)>0?estoqueDe(p)+' disponíve'+(estoqueDe(p)===1?'l':'is'):'acabou · 0')+'</span>':'')+'</div><div class="pa-p">'+money(p.preco)+'</div></div>';
+      if(temQtdOpcoes(p)) nameCell=nameCell.replace(/<\/div>$/, qtdsOpcoesHTML_(p)+'</div>');
       return '<div class="padm"><img class="pa-img" src="'+esc(prodImg(p))+'" alt="">'+nameCell+
         '<div class="switch'+(on?' on':'')+'" data-action="adm-toggle-disp" data-id="'+p.id+'" role="button" aria-label="Disponível hoje"></div></div>';
     }).join('')+'</div>';
@@ -1725,10 +1757,10 @@ on('promo-add',function(){
   saveCliente(); closeModal(); render();
 });
 on('cart-edit',function(d){ var i=+d.i; var it=UI.cart[i]; if(!it) return; if(it.promoId) abrirPromo(it.promoId,i); else abrirProduto(it.prodId,i); });
-on('pd-var',function(d){ pdSel.varIdx=+d.v; patchPd(); });
+on('pd-var',function(d){ pdSel.varIdx=+d.v; var p=prod(UI._pdId); if(p) ajustaQtdSel_(p); patchPd(); });
 on('pd-feijao',function(d){ pdSel.feijao=d.f; patchPd(); });
 on('pd-arroz',function(d){ pdSel.arroz=d.f; patchPd(); });
-on('pd-sabor',function(d){ pdSel.sabor=d.f; patchPd(); });
+on('pd-sabor',function(d){ pdSel.sabor=d.f; var p=prod(UI._pdId); if(p) ajustaQtdSel_(p); patchPd(); });
 on('ver-img',function(d){
   if(!d.src) return;
   modal('<div class="imgzoom-wrap" data-action="img-zoom"><img class="imgzoom" src="'+esc(d.src)+'" alt="Comprovante"></div>'+
@@ -1741,7 +1773,9 @@ on('pd-adic',function(d){ var g=+d.g, i=+d.i, dd=+d.d; var p=prod(UI._pdId); if(
   pdSel.g[g]=pdSel.g[g]||{}; var cur=pdSel.g[g][i]||0;
   if(dd>0 && gr.max>0 && grpSum(g)>=gr.max){ toast('Você pode escolher até '+gr.max+' em '+gr.nome,'err'); return; }
   var nv=cur+dd; if(nv<0)nv=0; pdSel.g[g][i]=nv; patchPd(); });
-on('pd-qty',function(d){ pdSel.qty=Math.max(1,pdSel.qty+(+d.d)); patchPd(); });
+on('pd-qty',function(d){ var p=prod(UI._pdId), n=p?maxQtdSel_(p):null, q=Math.max(1,pdSel.qty+(+d.d));
+  if(n!=null && q>n){ q=Math.max(1,n); toast(n===1?'Só resta 1 unidade':'Só restam '+n+' unidades','info'); }
+  pdSel.qty=q; patchPd(); });
 on('pd-obs',function(d,t){ pdSel.obs=t.value; });
 function patchPd(){ var p=prod(UI._pdId); if(!p) return; var m=document.querySelector('#modal-root .modal'); if(!m) return;
   m.innerHTML='<div class="modal-grip"></div><button class="modal-x" data-action="close-modal" aria-label="Fechar">'+ic('x')+'</button>'+pdHTML(p); }
@@ -1754,7 +1788,8 @@ on('pd-add',function(d){
   var unit=base+adics.reduce(function(a,x){return a+x.preco*x.qty;},0);
   var feijao=(vars&&vars[pdSel.varIdx])?feijaoEscolhido_(inclusosDe_(vars[pdSel.varIdx])):null;
   var arroz=(vars&&vars[pdSel.varIdx])?arrozEscolhido_(inclusosDe_(vars[pdSel.varIdx])):null;
-  var sabor=(p.sabores&&p.sabores.length)?(pdSel.sabor||p.sabores[0]):null;
+  var sabor=(p.sabores&&p.sabores.length)?(pdSel.sabor||primeiroSaborDisp(p)):null;
+  if(sabor && qtdSab(p,sabor)===0){ toast('O sabor '+sabor+' esgotou. Escolha outro.','err'); return; }
   var item={prodId:p.id,nome:p.nome,cat:p.cat,hue:p.hue,foto:p.foto,base:base,varNome:varNome,varBase:varBase,inclui:inclui,adics:adics,arroz:arroz,feijao:feijao,sabor:sabor,qty:pdSel.qty,obs:pdSel.obs,preco:unit};
   if(pdSel.edit!=null){ UI.cart[pdSel.edit]=item; toast('Item atualizado','ok'); }
   else { UI.cart.push(item); toast(pdSel.qty+'x '+p.nome+' na sacola','ok'); }
@@ -2179,6 +2214,7 @@ on('adm-novo-produto',function(){ if(!needAdmin())return; openProdForm(null); })
 on('adm-edit-produto',function(d){ if(!needAdmin())return; openProdForm(prod(d.id)); });
 on('adm-toggle-disp',function(d){
   var p=prod(d.id); if(!p){ toast('Produto não encontrado','err'); return; }
+  if(p.disp!=='disponivel' && esgotadoPorEstoque(p)){ pedirQtd_(p); return; }   // v8: acabou a quantidade -> pergunta quantas tem agora
   p.disp=(p.disp==='disponivel')?'esgotado':'disponivel';
   var novo=p.disp, nome=p.nome;
   render();                                                   // feedback IMEDIATO na tela (antes de qualquer coisa que possa falhar)
@@ -2189,11 +2225,51 @@ on('adm-toggle-disp',function(d){
     render();                                                 // re-render ao confirmar (estado real)
   });
 });
+function chavesQtd_(p){   // tudo que tem quantidade neste produto: total, cada sabor, preço base, cada opção
+  var ks=[];
+  if(temEstoque(p)) ks.push({k:'p',nome:'Total do produto',q:estoqueDe(p)});
+  (p.sabores||[]).forEach(function(s){ if(qtdSab(p,s)!=null) ks.push({k:'s:'+s,nome:'Sabor '+s,q:qtdSab(p,s)}); });
+  if(ctlQ(p.estoqueBase)) ks.push({k:'b',nome:(p.nomeBase||p.nome),q:nQ(p.estoqueBase)});
+  (p.variacoes||[]).forEach(function(v){ if(v && ctlQ(v.estoque)) ks.push({k:'v:'+v.nome,nome:v.nome,q:nQ(v.estoque)}); });
+  return ks;
+}
+function setQtd_(p,k,n){
+  if(k==='p'){ if(n==null) delete p.estoque; else p.estoque=n; }
+  else if(k==='b'){ if(n==null) delete p.estoqueBase; else p.estoqueBase=n; }
+  else if(k.indexOf('s:')===0){ p.estoqueSab=Object.assign({},p.estoqueSab); if(n==null) delete p.estoqueSab[k.slice(2)]; else p.estoqueSab[k.slice(2)]=n; }
+  else if(k.indexOf('v:')===0){ (p.variacoes||[]).forEach(function(v){ if(v&&v.nome===k.slice(2)){ if(n==null) delete v.estoque; else v.estoque=n; } }); }
+}
+function qtdsOpcoesHTML_(p){
+  var ks=chavesQtd_(p).filter(function(x){ return x.k!=='p'; }); if(!ks.length) return '';
+  return '<div class="pa-qtds">'+ks.map(function(x){ return '<span class="qchip'+(x.q<=0?' zero':'')+'">'+esc(x.nome.replace(/^Sabor /,''))+': '+(x.q>0?x.q:'acabou')+'</span>'; }).join('')+'</div>';
+}
+function pedirQtd_(p){
+  UI.adm._qtdId=p.id; var ks=chavesQtd_(p); UI.adm._qtdKs=ks;
+  modal('<h2>Quantas unidades tem agora?</h2><p class="muted">'+esc(p.nome)+' esgotou porque a quantidade chegou a 0. Informe quanto há agora para voltar a vender (em branco: sem limite).</p>'+
+    ks.map(function(x,i){ return '<div class="field"><label>'+esc(x.nome)+'</label><input id="q-novo-'+i+'" inputmode="numeric" placeholder="Sem limite" value="'+(x.q>0?x.q:'')+'"></div>'; }).join('')+
+    '<div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="adm-qtd-ok">Voltar a vender</button>'+
+    '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="adm-qtd-sem">Vender sem limite de quantidade</button></div>');
+}
+function salvarQtd_(p, vals){   // vals: {k: n|null}; null em tudo = sem limite
+  Object.keys(vals).forEach(function(k){ setQtd_(p,k,vals[k]); });
+  p.estoqueSet=uid('e'); var acabou=esgotadoPorEstoque(p); p.disp=acabou?'esgotado':'disponivel'; if(!acabou) delete p.esgAuto;
+  closeModal(); render(); toast(p.nome+' · '+(acabou?'continua esgotado':'disponível de novo'),'info');
+  audit('Quantidade de '+p.nome+' atualizada','');
+  Promise.resolve(saveCfg()).then(function(ok){ if(ok===false) toast('Sem conexão: a mudança NÃO foi salva. Tente de novo.','err'); render(); });
+}
+on('adm-qtd-ok',function(){ var p=prod(UI.adm._qtdId); if(!p) return; var ks=UI.adm._qtdKs||[], vals={}, algum=false;
+  for(var i=0;i<ks.length;i++){ var v=String(($('q-novo-'+i)||{}).value||'').trim();
+    if(v!=='' && !/^\d{1,5}$/.test(v)){ toast('Use só números em '+ks[i].nome,'err'); return; }
+    vals[ks[i].k]=(v===''?null:+v); if(v===''||+v>0) algum=true; }
+  if(!algum){ toast('Informe pelo menos uma quantidade maior que 0','err'); return; }
+  salvarQtd_(p, vals); });
+on('adm-qtd-sem',function(){ var p=prod(UI.adm._qtdId); if(!p) return; var vals={}; chavesQtd_(p).forEach(function(x){ vals[x.k]=null; }); salvarQtd_(p, vals); });
 function openProdForm(p){
   UI.adm._pedit = p ? JSON.parse(JSON.stringify(p)) : {nome:'',desc:'',preco:'',cat:(S.categorias[0]||{}).id,hue:330,disp:'disponivel',foto:null,ordem:S.produtos.length,variacoes:[],grupos:[],sabores:[]};
   if(!UI.adm._pedit.variacoes) UI.adm._pedit.variacoes=[];
   if(!UI.adm._pedit.grupos) UI.adm._pedit.grupos=[];
   UI.adm._pedit._id = p?p.id:null;
+  UI.adm._pedit._sab = (UI.adm._pedit.sabores||[]).map(function(s){ var q=qtdSab(UI.adm._pedit,s); return {nome:s, q:(q==null?'':String(q))}; });
   modal(prodFormHTML());
 }
 function captureProdForm(){
@@ -2201,13 +2277,15 @@ function captureProdForm(){
   if($('pf-nome'))e.nome=$('pf-nome').value; if($('pf-desc'))e.desc=$('pf-desc').value;
   if($('pf-preco'))e.preco=$('pf-preco').value; if($('pf-cat'))e.cat=$('pf-cat').value; if($('pf-nbase'))e.nomeBase=$('pf-nbase').value.trim();
   if($('pf-disp'))e.disp=$('pf-disp').value; if($('pf-ordem'))e.ordem=parseInt($('pf-ordem').value,10)||0;
-  if($('pf-sabores'))e.sabores=$('pf-sabores').value.split(',').map(function(x){return x.trim();}).filter(Boolean);
+  if($('pf-estoque'))e._qtdTxt=$('pf-estoque').value.trim();
+  (e._sab||[]).forEach(function(r,i){ if($('pf-sab-n-'+i)) r.nome=$('pf-sab-n-'+i).value; if($('pf-sab-q-'+i)) r.q=$('pf-sab-q-'+i).value.trim(); });
+  if($('pf-qbase')) e._qBase=$('pf-qbase').value.trim();
 }
 function admFormProduto(p){ openProdForm(p); return ''; }
 function prodFormHTML(){
   var p=UI.adm._pedit, novo=!p._id;
   var cats=S.categorias.map(function(c){return '<option value="'+c.id+'"'+(p.cat===c.id?' selected':'')+'>'+esc(c.nome)+'</option>';}).join('');
-  var vars=(p.variacoes||[]).map(function(v,i){ return '<div class="opt sel nohover" data-action="pf-edit-var" data-i="'+i+'" style="cursor:pointer" title="Toque para mudar"><span class="oname">'+esc(v.nome)+(v.inclui&&v.inclui.length?' <span class="muted small2">(inclui '+esc(v.inclui.join(', '))+')</span>':'')+'</span><span class="oprice">'+money(v.preco)+' '+ic('edit')+'</span><button class="ci-trash sm" data-action="pf-rm-var" data-i="'+i+'" aria-label="Remover">'+ic('trash')+'</button></div>'; }).join('');
+  var vars=(p.variacoes||[]).map(function(v,i){ return '<div class="opt sel nohover" data-action="pf-edit-var" data-i="'+i+'" style="cursor:pointer" title="Toque para mudar"><span class="oname">'+esc(v.nome)+(v.inclui&&v.inclui.length?' <span class="muted small2">(inclui '+esc(v.inclui.join(', '))+')</span>':'')+(ctlQ(v.estoque)?' <span class="tag tag-qtd'+(nQ(v.estoque)<=0?' zero':'')+'">'+(nQ(v.estoque)>0?nQ(v.estoque)+' disp.':'acabou')+'</span>':'')+'</span><span class="oprice">'+money(v.preco)+' '+ic('edit')+'</span><button class="ci-trash sm" data-action="pf-rm-var" data-i="'+i+'" aria-label="Remover">'+ic('trash')+'</button></div>'; }).join('');
   var grupos=(p.grupos||[]).map(function(g,gi){
     var itens=(g.itens||[]).map(function(it,ii){ return '<div class="opt sel nohover"><span class="oname">'+esc(it.nome)+'</span><span class="oprice">+ '+money(it.preco)+'</span><button class="ci-trash sm" data-action="pf-rm-gitem" data-g="'+gi+'" data-i="'+ii+'" aria-label="Remover">'+ic('trash')+'</button></div>'; }).join('');
     return '<div class="soft"><div class="soft-head"><strong>'+esc(g.nome)+(g.max>0?' <span class="muted small2">(até '+g.max+')</span>':'')+'</strong><button class="ci-trash sm" data-action="pf-rm-grupo" data-g="'+gi+'" aria-label="Remover">'+ic('trash')+'</button></div>'+(itens||'<div class="muted small2 mb6">Sem itens</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-gitem" data-g="'+gi+'">'+ic('plus')+' Item</button></div>';
@@ -2218,30 +2296,41 @@ function prodFormHTML(){
     '<div class="field"><label>Descrição</label><textarea id="pf-desc">'+esc(p.desc)+'</textarea></div>'+
     '<div class="row2"><div class="field"><label>Preço base (R$)</label><input id="pf-preco" inputmode="decimal" value="'+esc(p.preco)+'"></div>'+
     '<div class="field"><label>Categoria</label><select id="pf-cat">'+cats+'</select></div></div>'+
+    '<div class="qtd-card"><div class="qtd-ic">'+ic('box')+'</div><div class="qtd-b field"><label for="pf-estoque">Quantidade disponível</label>'+
+      '<input id="pf-estoque" inputmode="numeric" placeholder="Sem limite" value="'+esc(p._qtdTxt!=null?p._qtdTxt:(temEstoque(p)?estoqueDe(p):''))+'">'+
+      '<div class="muted small2">Total do produto. Cada pedido desconta sozinho; chegou a 0, o produto esgota no app. Em branco: sem limite. Se usar quantidade por sabor ou opção (abaixo), pode deixar em branco aqui.</div>'+
+      (p.esgAuto?'<div class="qtd-aviso">Esgotou sozinho quando a quantidade chegou a 0. Informe a nova quantidade para voltar a vender.</div>':'')+'</div></div>'+
     '<div class="row2"><div class="field"><label>Disponibilidade</label><select id="pf-disp">'+
       '<option value="disponivel"'+(p.disp==='disponivel'?' selected':'')+'>Disponível agora</option>'+
       '<option value="esgotado"'+(p.disp==='esgotado'?' selected':'')+'>Esgotado hoje</option>'+
       '<option value="oculto"'+(p.disp==='oculto'?' selected':'')+'>Oculto (rascunho)</option></select></div>'+
     '<div class="field"><label>Ordem</label><input id="pf-ordem" inputmode="numeric" value="'+esc(p.ordem)+'"></div></div>'+
-    '<div class="field"><label>Sabores (opcional, separe por vírgula)</label><input id="pf-sabores" value="'+esc((p.sabores||[]).join(', '))+'" placeholder="Ex.: Ninho com morango, Chocolate, Prestígio"><div class="muted small2">O cliente escolhe 1 sabor. Mesmo preço para todos.</div></div>'+
+    '<div class="field"><label>Sabores (opcional)</label><div class="muted small2 mb6">O cliente escolhe 1 sabor (mesmo preço). A quantidade de cada sabor é opcional: cada pedido desconta e, chegando a 0, só aquele sabor esgota.</div>'+
+      ((p._sab||[]).length?'<div class="sab-head"><span>Sabor</span><span>Quantidade</span><span></span></div>':'')+
+      (p._sab||[]).map(function(r,i){ return '<div class="sab-row"><input id="pf-sab-n-'+i+'" value="'+esc(r.nome)+'" placeholder="Ex.: Chocolate"><input id="pf-sab-q-'+i+'" class="sab-q" inputmode="numeric" placeholder="Sem limite" value="'+esc(r.q)+'"><button class="ci-trash sm" data-action="pf-rm-sab" data-i="'+i+'" aria-label="Remover sabor">'+ic('trash')+'</button></div>'; }).join('')+
+      '<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-sab">'+ic('plus')+' Sabor</button></div>'+
     '<div class="field"><label>Outros tamanhos/opções com preço diferente (opcional)</label>'+
       ((p.variacoes||[]).length?'<div class="muted small2 mb6">O cliente escolhe entre o <strong>preço base</strong> acima'+(Number(p.preco)>0?' ('+esc(p.nomeBase||p.nome||'produto')+' · '+money(p.preco)+')':' (em branco: só estas opções)')+' e estas opções. Toque numa opção para mudar o nome ou o preço.</div>':'')+
       (vars||'<div class="muted small2 mb6">Nenhuma: vale o preço base acima.</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-var">'+ic('plus')+' Tamanho/opção</button></div>'+
-    ((p.variacoes||[]).length?'<div class="field"><label>Nome do preço base (opcional)</label><input id="pf-nbase" value="'+esc(p.nomeBase||'')+'" placeholder="Ex.: Bolo inteiro, Fatia 200 g"><div class="muted small2">É como o preço base aparece na lista de opções do cliente. Em branco, usa o nome do produto.</div></div>':'')+
+    ((p.variacoes||[]).length?'<div class="field"><label>Nome do preço base (opcional)</label><input id="pf-nbase" value="'+esc(p.nomeBase||'')+'" placeholder="Ex.: Bolo inteiro, Fatia 200 g"><div class="muted small2">É como o preço base aparece na lista de opções do cliente. Em branco, usa o nome do produto.</div></div>'+
+      (Number(p.preco)>0?'<div class="field"><label>Quantidade do preço base (opcional)</label><input id="pf-qbase" inputmode="numeric" placeholder="Sem limite" value="'+esc(p._qBase!=null?p._qBase:(ctlQ(p.estoqueBase)?nQ(p.estoqueBase):''))+'"><div class="muted small2">Ex.: quantos bolos inteiros há. Chegou a 0, só essa opção esgota.</div></div>':''):'')+
     '<div class="field"><label>Grupos de adicionais</label>'+(grupos||'<div class="muted small2 mb6">Nenhum</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-grupo">'+ic('plus')+' Grupo de adicionais</button></div>'+
     '<div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-save">'+(novo?'Publicar produto':'Salvar alterações')+'</button>'+
     (novo?'':'<div class="row2" style="margin-top:8px"><button class="btn btn-ghost" data-action="pf-dup">Duplicar</button><button class="btn btn-red" data-action="pf-arquivar">Arquivar</button></div>')+'</div>';
 }
 on('pf-foto',function(){ captureProdForm(); pickImage(function(u){ UI.adm._pedit.foto=u; modal(prodFormHTML()); toast('Foto adicionada','ok'); }); });
 on('pf-rm-foto',function(){ captureProdForm(); UI.adm._pedit.foto=null; modal(prodFormHTML()); toast('Foto removida (usa o ícone da categoria)','info'); });
-on('pf-add-var',function(){ captureProdForm(); modal('<h2>Novo tamanho/opção</h2><div class="field"><label>Nome</label><input id="v-nome" placeholder="Ex.: Fatia recheada, Pote 300ml"></div><div class="field"><label>Preço (R$)</label><input id="v-preco" inputmode="decimal" value="0"></div><input id="v-incl" type="hidden" value=""><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-add-var-ok">Adicionar</button></div>',true); });
-on('pf-add-var-ok',function(){ var n=$('v-nome').value.trim(); if(!n){ toast('Informe o nome','err'); return; } var incl=($('v-incl').value||'').split(',').map(function(s){return s.trim();}).filter(Boolean); UI.adm._pedit.variacoes.push({nome:n,preco:parseFloat(String($('v-preco').value).replace(',','.'))||0,inclui:incl}); modal(prodFormHTML()); });
+on('pf-add-var',function(){ captureProdForm(); modal('<h2>Novo tamanho/opção</h2><div class="field"><label>Nome</label><input id="v-nome" placeholder="Ex.: Fatia recheada, Pote 300ml"></div><div class="field"><label>Preço (R$)</label><input id="v-preco" inputmode="decimal" value="0"></div><div class="field"><label>Quantidade disponível (opcional)</label><input id="v-qtd" inputmode="numeric" placeholder="Sem limite"></div><input id="v-incl" type="hidden" value=""><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-add-var-ok">Adicionar</button></div>',true); });
+on('pf-add-var-ok',function(){ var n=$('v-nome').value.trim(); if(!n){ toast('Informe o nome','err'); return; } var incl=($('v-incl').value||'').split(',').map(function(s){return s.trim();}).filter(Boolean); var qv=String(($('v-qtd')||{}).value||'').trim(); if(qv!=='' && !/^\d{1,5}$/.test(qv)){ toast('Quantidade: use só números','err'); return; } var nv={nome:n,preco:parseFloat(String($('v-preco').value).replace(',','.'))||0,inclui:incl}; if(qv!=='') nv.estoque=+qv; UI.adm._pedit.variacoes.push(nv); modal(prodFormHTML()); });
 on('pf-rm-var',function(d){ captureProdForm(); UI.adm._pedit.variacoes.splice(+d.i,1); modal(prodFormHTML()); });
 on('pf-edit-var',function(d){ captureProdForm(); var v=UI.adm._pedit.variacoes[+d.i]; if(!v) return; UI.adm._pedit._vi=+d.i;
-  modal('<h2>Editar opção</h2><div class="field"><label>Nome</label><input id="v-nome" value="'+esc(v.nome)+'"></div><div class="field"><label>Preço (R$)</label><input id="v-preco" inputmode="decimal" value="'+esc(v.preco)+'"></div><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-edit-var-ok">Salvar opção</button><button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="pf-voltar">Voltar</button></div>',true); });
+  modal('<h2>Editar opção</h2><div class="field"><label>Nome</label><input id="v-nome" value="'+esc(v.nome)+'"></div><div class="field"><label>Preço (R$)</label><input id="v-preco" inputmode="decimal" value="'+esc(v.preco)+'"></div><div class="field"><label>Quantidade disponível (opcional)</label><input id="v-qtd" inputmode="numeric" placeholder="Sem limite" value="'+(ctlQ(v.estoque)?nQ(v.estoque):'')+'"></div><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-edit-var-ok">Salvar opção</button><button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="pf-voltar">Voltar</button></div>',true); });
 on('pf-edit-var-ok',function(){ var e=UI.adm._pedit, v=e&&e.variacoes[e._vi]; if(!v) return; var n=$('v-nome').value.trim(); if(!n){ toast('Informe o nome','err'); return; }
-  v.nome=n; v.preco=parseFloat(String($('v-preco').value).replace(',','.'))||0; modal(prodFormHTML()); });
+  var qv=String(($('v-qtd')||{}).value||'').trim(); if(qv!=='' && !/^\d{1,5}$/.test(qv)){ toast('Quantidade: use só números','err'); return; }
+  v.nome=n; v.preco=parseFloat(String($('v-preco').value).replace(',','.'))||0; if(qv==='') delete v.estoque; else v.estoque=+qv; modal(prodFormHTML()); });
 on('pf-voltar',function(){ modal(prodFormHTML()); });
+on('pf-add-sab',function(){ captureProdForm(); UI.adm._pedit._sab=(UI.adm._pedit._sab||[]).concat([{nome:'',q:''}]); modal(prodFormHTML()); setTimeout(function(){ var el=$('pf-sab-n-'+(UI.adm._pedit._sab.length-1)); if(el) el.focus(); },50); });
+on('pf-rm-sab',function(d){ captureProdForm(); UI.adm._pedit._sab.splice(+d.i,1); modal(prodFormHTML()); });
 on('pf-add-grupo',function(){ captureProdForm(); modal('<h2>Grupo de adicionais</h2><div class="field"><label>Nome do grupo</label><input id="g-nome" placeholder="Ex.: Adicionais, Molhos"></div><div class="field"><label>Escolha até (0 = sem limite)</label><input id="g-max" inputmode="numeric" value="0"></div><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-add-grupo-ok">Criar grupo</button></div>',true); });
 on('pf-add-grupo-ok',function(){ var n=$('g-nome').value.trim(); if(!n){ toast('Informe o nome','err'); return; } UI.adm._pedit.grupos.push({nome:n,max:parseInt($('g-max').value,10)||0,itens:[]}); modal(prodFormHTML()); });
 on('pf-rm-grupo',function(d){ captureProdForm(); UI.adm._pedit.grupos.splice(+d.g,1); modal(prodFormHTML()); });
@@ -2254,8 +2343,26 @@ on('pf-save',function(){
   e.preco=parseFloat(String(e.preco).replace(',','.'))||0;
   if(!(e.preco>0) && !(e.variacoes||[]).length){ toast('Informe o preço','err'); return; }
   if(!e.cat){ toast('Crie uma categoria primeiro (Cardápio → Categorias)','err'); return; }
-  if(e._id){ var p=prod(e._id); ['nome','desc','preco','nomeBase','cat','disp','foto','ordem','variacoes','grupos','sabores'].forEach(function(k){p[k]=e[k];}); }
-  else { S.produtos.push({id:uid('p'),nome:e.nome,desc:e.desc,preco:e.preco,nomeBase:e.nomeBase||'',cat:e.cat,disp:e.disp,foto:e.foto,hue:330,ordem:e.ordem||S.produtos.length,variacoes:e.variacoes||[],grupos:e.grupos||[],sabores:e.sabores||[]}); }
+  var qtxt=(e._qtdTxt!=null?e._qtdTxt:(temEstoque(e)?String(estoqueDe(e)):'')), qn=null;
+  if(qtxt!==''){ if(!/^\d{1,5}$/.test(qtxt)){ toast('Quantidade: use só números (ou deixe em branco para sem limite)','err'); return; } qn=+qtxt; }
+  var sabs=[], esab={}, vistos={};
+  for(var si=0; si<(e._sab||[]).length; si++){ var r=e._sab[si], nm=String(r.nome||'').trim(), qq=String(r.q||'').trim();
+    if(!nm){ if(qq!==''){ toast('Falta o nome de um sabor','err'); return; } continue; }
+    if(vistos[nm.toLowerCase()]){ toast('Sabor repetido: '+nm,'err'); return; } vistos[nm.toLowerCase()]=1;
+    if(qq!=='' && !/^\d{1,5}$/.test(qq)){ toast('Quantidade do sabor '+nm+': use só números','err'); return; }
+    sabs.push(nm); if(qq!=='') esab[nm]=+qq; }
+  e.sabores=sabs; if(Object.keys(esab).length) e.estoqueSab=esab; else delete e.estoqueSab;
+  var qb=(e._qBase!=null?e._qBase:(ctlQ(e.estoqueBase)?String(nQ(e.estoqueBase)):''));
+  if(qb!=='' && !/^\d{1,5}$/.test(qb)){ toast('Quantidade do preço base: use só números','err'); return; }
+  if(qb!=='' && (e.variacoes||[]).length && e.preco>0) e.estoqueBase=+qb; else delete e.estoqueBase;
+  if(qn==null) delete e.estoque; else e.estoque=qn;
+  var snapQ=function(o){ return o?JSON.stringify({p:nQ(o.estoque), s:(o.sabores||[]).map(function(x){ return [x,qtdSab(o,x)]; }), b:nQ(o.estoqueBase), v:(o.variacoes||[]).map(function(v){ return [v.nome,nQ(v.estoque)]; })}):''; };
+  var orig=e._id?prod(e._id):null, mudouQtd=orig ? (snapQ(orig)!==snapQ(e)) : (qn!=null || temQtdOpcoes(e));
+  if(!mudouQtd && esgotadoPorEstoque(e) && e.disp==='disponivel'){ toast('As quantidades estão em 0. Informe quantas unidades há (ou apague os números para vender sem limite).','err'); return; }
+  if(mudouQtd){ e.estoqueSet=uid('e'); if(orig && orig.esgAuto && e.disp==='esgotado' && !esgotadoPorEstoque(e)) e.disp='disponivel'; }
+  delete e._qtdTxt; delete e._qBase;
+  if(e._id){ var p=prod(e._id); ['nome','desc','preco','nomeBase','cat','disp','foto','ordem','variacoes','grupos','sabores'].forEach(function(k){p[k]=e[k];}); if(mudouQtd){ ['estoque','estoqueSab','estoqueBase','estoqueSet'].forEach(function(k){ if(e[k]===undefined) delete p[k]; else p[k]=e[k]; }); } }
+  else { S.produtos.push({id:uid('p'),nome:e.nome,desc:e.desc,preco:e.preco,nomeBase:e.nomeBase||'',cat:e.cat,disp:e.disp,foto:e.foto,hue:330,ordem:e.ordem||S.produtos.length,variacoes:e.variacoes||[],grupos:e.grupos||[],sabores:e.sabores||[],estoque:e.estoque,estoqueSab:e.estoqueSab,estoqueBase:e.estoqueBase,estoqueSet:e.estoqueSet}); }
   toast('Salvando...','info');
   Promise.resolve(saveCfg()).then(function(ok){ if(ok===false){ toast('NÃO salvou: confira a internet e tente de novo','err'); return; } UI.adm._pedit=null; closeModal(); toast('Produto salvo','ok'); render(); });
 });
