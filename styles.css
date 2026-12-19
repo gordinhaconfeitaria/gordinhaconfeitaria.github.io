@@ -881,7 +881,7 @@ h1,h2,h3,h4,.ttl{color:var(--choco)}
 .qtd-aviso{margin-top:8px;font-size:12px;font-weight:700;color:var(--err)}
 .tag.tag-qtd{background:rgba(47,168,102,.12);color:#1E7A4A;white-space:nowrap;display:inline-block}
 .tag.tag-qtd.zero{background:rgba(210,68,54,.12);color:var(--err)}
-.tag.tag-restam{background:rgba(224,137,26,.14);color:#9A5A0B;font-weight:800;vertical-align:middle}
+.tag.tag-restam{background:rgba(224,137,26,.14);color:#9A5A0B;font-weight:800;vertical-align:middle;white-space:nowrap}
 /* v8b: quantidade por sabor e por opção */
 .sab-head,.sab-row{display:grid;grid-template-columns:1fr 112px 34px;gap:8px;align-items:center}
 .sab-head{font-size:11px;font-weight:800;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin:2px 0 4px}

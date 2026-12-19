@@ -185,7 +185,7 @@ function fakeQR(){
 }
 
 /* ============================ ESTADO / SEED ============================ */
-var S, UI, seedCounter=100;
+var S, UI, seedCounter=0;
 function seed(){
   // Cardápio de EXEMPLO: aparece só na prévia local (sem servidor). Em produção os donos cadastram tudo pelo painel
   // e o app espera o cardápio do servidor (nunca mostra produto de exemplo para cliente de verdade).
@@ -1905,7 +1905,7 @@ function criarPedido(){
     });
     return ped;
   }
-  ped.id='#'+(++seedCounter); S.pedidos.unshift(ped);
+  var nPed=++seedCounter; ped.id='#'+(nPed<10?'0':'')+nPed; S.pedidos.unshift(ped);
   limparCheckout_(ped); UI.curOrder=ped.id; UI.cli.screen='confirmado'; save(); render();
   return ped;
 }
@@ -2507,7 +2507,7 @@ function admOnReady_(){ if(APP_MODE!=='admin') return; pedirWakeLock_(); btpAuto
 function boot(){
   initUI(); seed();
   var restored=load();
-  if(restored){ var maxN=100; S.pedidos.forEach(function(p){ var n=parseInt(String(p.id).replace('#',''),10); if(n>maxN)maxN=n; }); seedCounter=maxN; }
+  if(restored){ var maxN=0; S.pedidos.forEach(function(p){ var n=parseInt(String(p.id).replace('#',''),10); if(n>maxN)maxN=n; }); seedCounter=maxN; }
   try{ lastRev=localStorage.getItem(REVKEY); }catch(e){}
   restaurarSessaoAdm_(); restoreChk(); render(); admOnReady_();
 }
