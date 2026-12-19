@@ -90,6 +90,7 @@ function telDig(t){ var d=String(t||'').replace(/\D/g,''); if(d.length>11) d=d.s
 /* ============================ ÍCONES (SVG, sem emoji) ============================ */
 var IC={
   heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  crown:'<path d="M4 17.5 2.8 7.8l5 3.7L12 5l4.2 6.5 5-3.7-1.2 9.7z"/><path d="M5 20.5h14"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   arrow:'<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
@@ -595,7 +596,7 @@ function confirmar(titulo,texto,acaoLabel,cb,perigo){
 function cliLogin(){
   var L=UI.login||{};
   return loginMoldura_('cli','<h1>Gordinha Confeitaria</h1>',
-    '<h2>Acesse sua conta</h2><p class="lg2-sub">Seu nome e WhatsApp, sem senha.</p>'+
+    '<div class="lg2-head"><div class="lg2-ht"><h2>Acesse sua conta</h2><p class="lg2-sub">Seu nome e WhatsApp, sem senha.</p></div></div>'+
     '<div class="field"><label>'+ic('user')+' Nome completo</label><input data-oninput="cli-login-f" data-k="nome" value="'+esc(L.nome||'')+'" placeholder="Nome e sobrenome" autocomplete="name"></div>'+
     '<div class="field"><label>'+ic('chat')+' WhatsApp</label><input inputmode="tel" data-oninput="cli-login-f" data-k="whats" value="'+esc(L.whats||'')+'" placeholder="(94) 9...." autocomplete="tel"></div>'+
     '<button class="btn btn-primary btn-block btn-lg" data-action="cli-login">Entrar / Cadastrar '+ic('arrow')+'</button>'+
@@ -1152,19 +1153,21 @@ function viewAdmin(){
 function admSemPermissao(){ return '<div class="empty">'+ic('lock','big')+'Este módulo é exclusivo do dono.</div>'; }
 function admLogin(){
   return loginMoldura_('adm','<h1><span class="so-pc">Gordinha · Painel</span><span class="so-cel">Gordinha Confeitaria</span></h1><p>Gestão da sua confeitaria<br>em um só lugar.</p>',
-    '<h2><span class="so-pc">Gordinha Confeitaria</span><span class="so-cel">Acesse sua conta</span></h2><p class="lg2-sub">Acesso exclusivo do dono e da equipe.</p>'+
+    '<div class="lg2-head tile"><div class="lg2-tile" aria-hidden="true">'+ic('crown')+'</div><div class="lg2-ht"><h2><span class="so-pc">Gordinha Confeitaria</span><span class="so-cel">Acesse sua conta</span></h2><p class="lg2-sub">Acesso exclusivo do dono e da equipe.</p></div></div>'+
     '<div class="field"><label for="lg-user">'+ic('user')+' Usuário</label><input id="lg-user" placeholder="Digite seu usuário" autocomplete="username"></div>'+
     '<div class="field"><label for="lg-pass">'+ic('lock')+' Senha</label><div class="lg2-pass"><input id="lg-pass" type="password" placeholder="Digite sua senha" autocomplete="current-password">'+
       '<button type="button" class="lg2-eye" data-action="lg-eye" aria-label="Mostrar senha">'+ic('eyeoff')+'</button></div></div>'+
     '<button class="btn btn-primary btn-block btn-lg" data-action="adm-login">Entrar '+ic('arrow')+'</button>');
 }
-// Tela de login no estilo da referência aprovada pelo Eduardo (17/12/2026): fundo creme, formas rosas nos cantos,
-// logo da loja em selo redondo, cartão branco com ícones nos rótulos. Mesmos campos e ações de antes.
+// Tela de login no visual das referências do Eduardo (19/12/2026): fundo creme-rosado, calda rosa escorrendo no topo,
+// formas verde-claras nos cantos, logo em selo redondo, cartão branco, campos rosa e botão verde. Mesmos campos e ações.
 function loginMoldura_(cls,marca,cartao){
-  return '<div class="lg2 '+cls+'"><div class="lg2-blob a" aria-hidden="true"></div><div class="lg2-blob b" aria-hidden="true"></div><div class="lg2-tool" aria-hidden="true"></div>'+
-    '<div class="lg2-in"><div class="lg2-brand"><div class="lg2-selo"><img src="assets/logo-gordinha.jpg" alt="Gordinha Confeitaria"></div>'+marca+
+  var deco='<div class="lg2-calda" aria-hidden="true"></div><div class="lg2-blob g1" aria-hidden="true"></div><div class="lg2-blob g2" aria-hidden="true"></div>'+
+    '<div class="lg2-blob p1" aria-hidden="true"></div><div class="lg2-coracao" aria-hidden="true"></div>';
+  return '<div class="lg2 '+cls+'">'+deco+
+    '<div class="lg2-brand"><div class="lg2-selo"><img src="assets/logo-gordinha.jpg" alt="Gordinha Confeitaria"></div>'+marca+
     '<div class="lg2-div" aria-hidden="true"><span></span>'+ic('heart')+'<span></span></div></div>'+
-    '<div class="lg2-card"><div class="lg2-cup" aria-hidden="true">'+ic('cupcake')+'</div>'+cartao+'</div></div>'+
+    '<div class="lg2-card"><span class="lg2-brilho" aria-hidden="true"></span>'+cartao+'</div>'+
     '<img class="lg2-doces" src="assets/login-doces.jpg" alt="" aria-hidden="true"></div>';
 }
 on('lg-eye',function(d,t){ var i=$('lg-pass'); if(!i) return; var ver=i.type==='password'; i.type=ver?'text':'password'; t.innerHTML=ic(ver?'eye':'eyeoff'); t.setAttribute('aria-label',ver?'Esconder senha':'Mostrar senha'); i.focus(); });
