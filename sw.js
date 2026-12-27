@@ -3,8 +3,8 @@
    - Sem internet, abre a última cópia guardada das telas.
    - Não guarda nada do servidor de pedidos (api-gordinha): pedidos e cardápio vêm sempre ao vivo.
    Ao publicar uma versão nova de app.js/styles.css (?v=N), atualize os dois nomes abaixo e o CACHE. */
-var CACHE = 'gordinha-v14';
-var BASE = ['./', 'index.html', 'styles.css?v=14', 'app.js?v=14', 'manifest.json', 'assets/icone-192.png', 'assets/logo-gordinha.jpg'];
+var CACHE = 'gordinha-v15';
+var BASE = ['./', 'index.html', 'styles.css?v=15', 'app.js?v=15', 'manifest.json', 'assets/icone-192.png', 'assets/logo-gordinha.jpg'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(BASE); }).catch(function () {}));

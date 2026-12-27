@@ -842,27 +842,28 @@ h1,h2,h3,h4,.ttl{color:var(--choco)}
   .lg2-coracao{right:18px;top:calc(var(--lgband) + 150px);width:54px;height:50px;transform:rotate(12deg)}
 }
 
-/* login do CLIENTE no celular (v11, pedido do Eduardo 19/12): tela travada, sem rolagem, tudo mais compacto.
+/* login do CLIENTE (v11, 19/12) e do PAINEL (v15, 27/12) no celular, pedidos do Eduardo: tela travada, sem rolagem, tudo mais compacto.
    As medidas acompanham a altura da tela (vh) para caber do celular pequeno (640px) ao grande; o bolo ocupa o que sobrar embaixo. */
 @media(max-width:899px){
-  .lg2.cli{--lgband:8px;--lgdh:48px;display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;min-height:0;overflow:hidden;
+  .lg2.cli,.lg2.adm{--lgband:8px;--lgdh:48px;display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;min-height:0;overflow:hidden;
     padding:calc(var(--lgband) + var(--lgdh) + clamp(8px,1.6vh,16px)) 18px 0}
-  .lg2.cli .lg2-brand{flex:none}
-  .lg2.cli .lg2-selo{width:clamp(88px,14vh,124px);height:clamp(88px,14vh,124px);padding:5px;border-width:3px}
-  .lg2.cli h1{font-size:clamp(25px,4vh,32px);margin:clamp(6px,1.2vh,12px) 0 0}
-  .lg2.cli .lg2-div{margin-top:clamp(4px,1vh,10px)} .lg2.cli .lg2-div span{width:70px} .lg2.cli .lg2-div .ic{width:20px;height:20px}
-  .lg2.cli .lg2-card{flex:none;width:100%;max-width:440px;margin-top:clamp(10px,2vh,18px);padding:clamp(16px,2.4vh,24px) 20px clamp(14px,2.2vh,22px);border-radius:26px}
-  .lg2.cli .lg2-head{margin-bottom:clamp(8px,1.6vh,16px)}
-  .lg2.cli .lg2-card h2{font-size:clamp(21px,3.2vh,26px)}
-  .lg2.cli .lg2-sub{font-size:14px;margin-top:3px}
-  .lg2.cli .field{margin-bottom:clamp(8px,1.4vh,14px)}
-  .lg2.cli .field label{font-size:15px;margin-bottom:5px} .lg2.cli .field label .ic{width:20px;height:20px}
-  .lg2.cli .field input{height:clamp(44px,6vh,52px);font-size:16px;padding:0 20px}
-  .lg2.cli .btn-primary{min-height:clamp(48px,6.4vh,56px);font-size:18px;margin-top:clamp(4px,.8vh,8px)}
-  .lg2.cli .lg2-fine{font-size:12px;margin-top:clamp(6px,1.2vh,12px);line-height:1.35}
-  .lg2.cli .lg2-doces{flex:1 1 0;min-height:0;align-self:stretch;width:auto;max-width:none;height:auto;margin:clamp(4px,1vh,10px) -18px 0;
+  .lg2.cli .lg2-brand,.lg2.adm .lg2-brand{flex:none}
+  .lg2.cli .lg2-selo,.lg2.adm .lg2-selo{width:clamp(88px,14vh,124px);height:clamp(88px,14vh,124px);padding:5px;border-width:3px}
+  .lg2.cli h1,.lg2.adm h1{font-size:clamp(25px,4vh,32px);margin:clamp(6px,1.2vh,12px) 0 0}
+  .lg2.cli .lg2-div,.lg2.adm .lg2-div{margin-top:clamp(4px,1vh,10px)} .lg2.cli .lg2-div span,.lg2.adm .lg2-div span{width:70px} .lg2.cli .lg2-div .ic,.lg2.adm .lg2-div .ic{width:20px;height:20px}
+  .lg2.cli .lg2-card,.lg2.adm .lg2-card{flex:none;width:100%;max-width:440px;margin-top:clamp(10px,2vh,18px);padding:clamp(16px,2.4vh,24px) 20px clamp(14px,2.2vh,22px);border-radius:26px}
+  .lg2.cli .lg2-head,.lg2.adm .lg2-head{margin-bottom:clamp(8px,1.6vh,16px)}
+  .lg2.cli .lg2-card h2,.lg2.adm .lg2-card h2{font-size:clamp(21px,3.2vh,26px)}
+  .lg2.cli .lg2-sub,.lg2.adm .lg2-sub{font-size:14px;margin-top:3px}
+  .lg2.cli .field,.lg2.adm .field{margin-bottom:clamp(8px,1.4vh,14px)}
+  .lg2.cli .field label,.lg2.adm .field label{font-size:15px;margin-bottom:5px} .lg2.cli .field label .ic,.lg2.adm .field label .ic{width:20px;height:20px}
+  .lg2.cli .field input,.lg2.adm .field input{height:clamp(44px,6vh,52px);font-size:16px;padding:0 20px}
+  .lg2.cli .btn-primary,.lg2.adm .btn-primary{min-height:clamp(48px,6.4vh,56px);font-size:18px;margin-top:clamp(4px,.8vh,8px)}
+  .lg2.cli .lg2-fine,.lg2.adm .lg2-fine{font-size:12px;margin-top:clamp(6px,1.2vh,12px);line-height:1.35}
+  .lg2.cli .lg2-doces,.lg2.adm .lg2-doces{flex:1 1 0;min-height:0;align-self:stretch;width:auto;max-width:none;height:auto;margin:clamp(4px,1vh,10px) -18px 0;
     object-fit:cover;object-position:50% 30%}
-  .lg2.cli .lg2-coracao{top:calc(var(--lgband) + clamp(70px,11vh,110px));width:44px;height:40px}
+  .lg2.cli .lg2-coracao,.lg2.adm .lg2-coracao{top:calc(var(--lgband) + clamp(70px,11vh,110px));width:44px;height:40px}
+  .lg2.adm .lg2-brand p{font-size:clamp(14px,2.1vh,17px);line-height:1.3;margin-top:clamp(2px,.6vh,6px)}   /* frase que só o painel tem */
 }
 /* ===== v9 (19/12): calda do topo redesenhada (ombro largo, fio reto, ponta redonda, mesma cor do cabeçalho, sombra suave; gerador em ferramentas/gera-calda.mjs) ===== */
 :root{

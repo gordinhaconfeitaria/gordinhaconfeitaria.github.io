@@ -561,6 +561,20 @@ function render(){
 }
 var H={};
 function on(a,fn){ H[a]=fn; }
+// v15 (27/12): nas telas de login (cliente e painel) a tecla Enter/"Ir" do teclado envia o login.
+// Com a tela travada no celular, o teclado aberto pode cobrir o botão Entrar.
+// Enter num campo com outro campo ainda vazio depois dele: pula pra esse campo; com tudo preenchido: entra.
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter' && e.keyCode!==13) return;
+  var t=e.target; if(!t || t.tagName!=='INPUT' || !t.closest) return;
+  var tela=t.closest('.lg2'); if(!tela) return;
+  var campos=[].slice.call(tela.querySelectorAll('.lg2-card input')), i=campos.indexOf(t);
+  var vazio=campos.slice(i+1).filter(function(c){ return !String(c.value||'').trim(); })[0];
+  e.preventDefault();
+  if(vazio){ vazio.focus(); return; }
+  var b=tela.querySelector('[data-action="cli-login"],[data-action="adm-login"]');
+  if(b) b.click();
+});
 document.addEventListener('click',function(e){
   var t=e.target.closest('[data-action]'); if(!t) return;
   var a=t.getAttribute('data-action'); if(!H[a]) return;
@@ -597,8 +611,8 @@ function cliLogin(){
   var L=UI.login||{};
   return loginMoldura_('cli','<h1>Gordinha Confeitaria</h1>',
     '<div class="lg2-head"><div class="lg2-ht"><h2>Acesse sua conta</h2><p class="lg2-sub">Seu nome e WhatsApp, sem senha.</p></div></div>'+
-    '<div class="field"><label>'+ic('user')+' Nome completo</label><input data-oninput="cli-login-f" data-k="nome" value="'+esc(L.nome||'')+'" placeholder="Nome e sobrenome" autocomplete="name"></div>'+
-    '<div class="field"><label>'+ic('chat')+' WhatsApp</label><input inputmode="tel" data-oninput="cli-login-f" data-k="whats" value="'+esc(L.whats||'')+'" placeholder="(94) 9...." autocomplete="tel"></div>'+
+    '<div class="field"><label>'+ic('user')+' Nome completo</label><input data-oninput="cli-login-f" data-k="nome" value="'+esc(L.nome||'')+'" placeholder="Nome e sobrenome" autocomplete="name" enterkeyhint="next"></div>'+
+    '<div class="field"><label>'+ic('chat')+' WhatsApp</label><input inputmode="tel" data-oninput="cli-login-f" data-k="whats" value="'+esc(L.whats||'')+'" placeholder="(94) 9...." autocomplete="tel" enterkeyhint="go"></div>'+
     '<button class="btn btn-primary btn-block btn-lg" data-action="cli-login">Entrar / Cadastrar '+ic('arrow')+'</button>'+
     '<p class="lg2-fine">Ao entrar, você concorda em receber avisos do seu pedido pelo WhatsApp.</p>');
 }
@@ -1162,8 +1176,8 @@ function admSemPermissao(){ return '<div class="empty">'+ic('lock','big')+'Este 
 function admLogin(){
   return loginMoldura_('adm','<h1><span class="so-pc">Gordinha · Painel</span><span class="so-cel">Gordinha Confeitaria</span></h1><p>Gestão da sua confeitaria<br>em um só lugar.</p>',
     '<div class="lg2-head tile"><div class="lg2-tile" aria-hidden="true">'+ic('crown')+'</div><div class="lg2-ht"><h2><span class="so-pc">Gordinha Confeitaria</span><span class="so-cel">Acesse sua conta</span></h2><p class="lg2-sub">Acesso exclusivo do dono e da equipe.</p></div></div>'+
-    '<div class="field"><label for="lg-user">'+ic('user')+' Usuário</label><input id="lg-user" placeholder="Digite seu usuário" autocomplete="username"></div>'+
-    '<div class="field"><label for="lg-pass">'+ic('lock')+' Senha</label><div class="lg2-pass"><input id="lg-pass" type="password" placeholder="Digite sua senha" autocomplete="current-password">'+
+    '<div class="field"><label for="lg-user">'+ic('user')+' Usuário</label><input id="lg-user" placeholder="Digite seu usuário" autocomplete="username" autocapitalize="none" enterkeyhint="next"></div>'+
+    '<div class="field"><label for="lg-pass">'+ic('lock')+' Senha</label><div class="lg2-pass"><input id="lg-pass" type="password" placeholder="Digite sua senha" autocomplete="current-password" enterkeyhint="go">'+
       '<button type="button" class="lg2-eye" data-action="lg-eye" aria-label="Mostrar senha">'+ic('eyeoff')+'</button></div></div>'+
     '<button class="btn btn-primary btn-block btn-lg" data-action="adm-login">Entrar '+ic('arrow')+'</button>');
 }
