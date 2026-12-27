@@ -1792,6 +1792,7 @@ function patchPd(){ var p=prod(UI._pdId); if(!p) return; var m=document.querySel
   m.innerHTML='<div class="modal-grip"></div><button class="modal-x" data-action="close-modal" aria-label="Fechar">'+ic('x')+'</button>'+pdHTML(p); }
 on('pd-add',function(d){
   var p=prod(d.id); if(!p) return;
+  if(p.disp==='esgotado'){ closeModal(); toast(p.nome+' acabou de esgotar','info'); render(); return; }   // v13: esgotou com a tela do produto aberta
   var vars=pdVars(p), varNome='', varBase=false, inclui=[], base=p.preco;
   if(vars){ if(pdSel.varIdx<0){ toast('Escolha uma opção','err'); return; } var v=vars[pdSel.varIdx]; varBase=!!v._base; varNome=varBase?(p.nomeBase||''):v.nome; inclui=inclusosDe_(v).lista.slice(); base=varPreco(v); }
   var adics=[];
