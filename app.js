@@ -660,14 +660,20 @@ function cliHome(){
   h+='<div id="menu-list">'+menuInner()+'</div>';
   return h;
 }
+// v13 (27/12, pedido da Jô): produto ESGOTADO some do app do cliente (cardápio, busca e adicionais) e volta sozinho
+// quando o produto é reativado. No painel ele continua aparecendo (com a etiqueta de esgotado) para a dona reativar.
+function visivelCliente_(p){ return !!p && p.disp!=='oculto' && p.disp!=='esgotado' && !(cat(p.cat)&&cat(p.cat).oculta) && !catInterna_(p.cat); }
 function catsChips(){
   var q=(UI.cli.q||'').trim();
-  var cats=['Todos'].concat(catsOrd().filter(function(c){return !c.oculta && !catInterna_(c.id);}).map(function(c){return c.nome;}));
+  var comProd={}; S.produtos.forEach(function(p){ if(visivelCliente_(p)) comProd[p.cat]=1; });   // categoria sem nenhum produto à venda não aparece
+  var catsVis=catsOrd().filter(function(c){return !c.oculta && !catInterna_(c.id) && comProd[c.id];});
+  if(UI.cli.cat!=='Todos' && !catsVis.some(function(c){ return c.nome===UI.cli.cat; })) UI.cli.cat='Todos';   // a categoria escolhida esvaziou: volta pra Todos
+  var cats=['Todos'].concat(catsVis.map(function(c){return c.nome;}));
   return cats.map(function(c){ return '<button class="chip '+((!q&&UI.cli.cat===c)?'on':'')+'" data-action="cli-cat" data-c="'+esc(c)+'">'+esc(c)+'</button>'; }).join('');
 }
 function menuInner(){
   var q=(UI.cli.q||'').trim().toLowerCase();
-  var vis=S.produtos.filter(function(p){ return p.disp!=='oculto' && !(cat(p.cat)&&cat(p.cat).oculta) && !catInterna_(p.cat); });
+  var vis=S.produtos.filter(visivelCliente_);
   if(q){ vis=vis.filter(function(p){return (p.nome+' '+p.desc).toLowerCase().indexOf(q)>=0;});
     return vis.length? '<div class="grid">'+vis.map(prodCard).join('')+'</div>' : '<div class="empty">'+ic('search','big')+'Nada encontrado.</div>'; }
   var out='';
@@ -766,6 +772,7 @@ var pdSel;
 function pdVars(p){ if(!(p.variacoes&&p.variacoes.length)) return null; var l=p.variacoes.slice(); if(Number(p.preco)>0) l.unshift({nome:p.nomeBase||p.nome,preco:Number(p.preco),inclui:[],_base:true}); return l; }
 function abrirProduto(id, editIdx){
   var p=prod(id); if(!p) return;
+  if(p.disp==='esgotado'){ toast(p.nome+' esgotou por hoje','info'); return; }   // v13: esgotado não abre (e nem aparece no cardápio)
   var vars=pdVars(p);
   if(editIdx!=null && UI.cart[editIdx]){ var it=UI.cart[editIdx];
     var vi = vars ? ((it.varBase||!it.varNome) ? 0 : Math.max(0, vars.map(function(v){return v._base?'\u0000':v.nome;}).indexOf(it.varNome))) : -1;
@@ -815,10 +822,11 @@ function pdHTML(p){
   }
   (p.grupos||[]).forEach(function(gr,gi){
     if(!gr.itens||!gr.itens.length) return;
+    if(gr.itens.every(function(it){ return adicEsgotado_(it.nome); })) return;   // v13: grupo com todos os adicionais esgotados não aparece
     var sel=pdSel.g[gi]||{};
     h+='<div class="grp"><div class="grp-head"><strong>'+esc(gr.nome)+'</strong>'+(gr.max>0?'<span class="grp-max">escolha até '+gr.max+'</span>':'')+'</div>'+
       gr.itens.map(function(it,ii){ var q=sel[ii]||0;
-        if(adicEsgotado_(it.nome)) return '<div class="adrow" style="opacity:.5"><div class="adrow-b"><div class="ad-n">'+esc(it.nome)+' <span class="tag">esgotado</span></div><div class="ad-p">+ '+money(it.preco)+'</div></div><div class="pd-qtyctl"><span class="muted small2">indisponível</span></div></div>';
+        if(adicEsgotado_(it.nome)) return '';   // v13: adicional esgotado some (os outros mantêm o índice original, data-i)
         return '<div class="adrow"><div class="adrow-b"><div class="ad-n">'+esc(it.nome)+'</div><div class="ad-p">+ '+money(it.preco)+'</div></div>'+
           '<div class="pd-qtyctl"><button class="qtybtn sm" data-action="pd-adic" data-g="'+gi+'" data-i="'+ii+'" data-d="-1" aria-label="Menos"'+(q<=0?' disabled':'')+'>'+ic('minus')+'</button><span>'+q+'</span><button class="qtybtn sm" data-action="pd-adic" data-g="'+gi+'" data-i="'+ii+'" data-d="1" aria-label="Mais">'+ic('plus')+'</button></div></div>';
       }).join('')+'</div>';
@@ -1238,7 +1246,7 @@ function admVisao(){
       '</div>';
   }
   var esgotados=S.produtos.filter(function(p){return p.disp==='esgotado';}).length;
-  if(esgotados) h+='<div class="notice info" style="margin-top:16px">'+ic('info')+'<div>'+esgotados+' produto(s) marcados como esgotados hoje.</div></div>';
+  if(esgotados) h+='<div class="notice info" style="margin-top:16px">'+ic('info')+'<div>'+esgotados+' produto(s) marcados como esgotados hoje. Eles ficam <strong>escondidos do app do cliente</strong> até você reativar.</div></div>';
   return h;
 }
 function kpi(filter,n,label,icn,hl){ return '<button class="kpi'+(hl?' hl':'')+'" data-action="adm-kpi" data-f="'+filter+'"><span class="k-ic">'+ic(icn)+'</span><div class="k-n">'+n+'</div><div class="k-l">'+label+'</div></button>'; }

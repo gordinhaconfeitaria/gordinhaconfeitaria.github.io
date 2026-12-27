@@ -932,3 +932,30 @@ h1,h2,h3,h4,.ttl{color:var(--choco)}
 .qchip.zero{background:rgba(210,68,54,.12);color:var(--err)}
 .opt.off{opacity:.55;cursor:not-allowed}
 .opt.off .tag{margin-left:4px}
+/* ===== v13 (27/12): toque de VERDE-CLARO no app do cliente e no painel (pedido do Eduardo; mesma família de verde do login
+   e da proposta do Stitch). O vinho/rosa continua a cor principal; o verde entra como apoio para deixar mais vivo. ===== */
+:root{--vd-50:#F4F8EF;--vd-100:#E6F0DC;--vd-200:#D3E4C2;--vd-400:#8DB36B;--vd-500:#6E9A4D;--vd-700:#44692C}
+/* fundo: brilho verde bem suave no rodapé da tela */
+.stage{background:radial-gradient(120% 34% at 100% 100%,rgba(211,228,194,.55) 0%,rgba(211,228,194,0) 70%),radial-gradient(90% 26% at 0% 62%,rgba(230,240,220,.6) 0%,rgba(230,240,220,0) 70%),var(--bg)}
+/* encomenda (bolo personalizado): cartão verde-claro */
+.encomenda{background:linear-gradient(135deg,var(--vd-50),var(--vd-100));border-color:var(--vd-200)}
+.encomenda .enc-ic{background:#fff;color:var(--vd-700);box-shadow:0 4px 12px rgba(68,105,44,.12)}
+.encomenda .enc-d{color:#5B6B4E}
+/* filtros de categoria: verde-claro; o selecionado continua vinho */
+.chip{background:var(--vd-50);border-color:var(--vd-200);color:var(--vd-700)}
+.chip:hover{border-color:var(--vd-400)}
+.chip.on{background:var(--gold2);border-color:var(--gold2);color:#fff}
+/* título de cada seção com um pontinho verde */
+.catlabel::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--vd-500);box-shadow:0 0 0 4px var(--vd-100);margin:0 10px 0 4px;vertical-align:middle;position:relative;top:-2px}
+/* busca: contorno verde ao digitar */
+.search:focus-within{border-color:var(--vd-400);box-shadow:0 0 0 4px rgba(141,179,107,.18)}
+/* barra de baixo (cliente e painel no celular): aba ativa com pílula verde-clara atrás do ícone */
+.tab .ti{border-radius:999px;padding:3px 16px;transition:background .15s}
+.tab.on .ti{background:var(--vd-100)}
+/* menu do computador (cliente) e barra lateral do painel: item ativo em verde-claro */
+.dn-item.on{background:var(--vd-100);color:var(--gold2)}
+.sidebtn.on{background:var(--vd-100);color:var(--gold2)}
+.sidebtn:hover:not(.on){background:var(--vd-50)}
+/* painel: ícone dos indicadores num quadradinho verde-claro */
+.kpi .k-ic{background:var(--vd-100);color:var(--vd-700);border-radius:12px;padding:7px;opacity:1;line-height:0}
+.kpi:hover{border-color:var(--vd-400)}
