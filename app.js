@@ -2306,12 +2306,31 @@ function captureProdForm(){
   if($('pf-estoque'))e._qtdTxt=$('pf-estoque').value.trim();
   (e._sab||[]).forEach(function(r,i){ if($('pf-sab-n-'+i)) r.nome=$('pf-sab-n-'+i).value; if($('pf-sab-q-'+i)) r.q=$('pf-sab-q-'+i).value.trim(); });
   if($('pf-qbase')) e._qBase=$('pf-qbase').value.trim();
+  (e.variacoes||[]).forEach(function(v,i){ var el=$('pf-var-q-'+i); if(v && el) v._q=el.value.trim(); });   // v17: quantidade de cada tamanho (fica no objeto, acompanha se um tamanho for removido)
 }
 function admFormProduto(p){ openProdForm(p); return ''; }
 function prodFormHTML(){
   var p=UI.adm._pedit, novo=!p._id;
   var cats=S.categorias.map(function(c){return '<option value="'+c.id+'"'+(p.cat===c.id?' selected':'')+'>'+esc(c.nome)+'</option>';}).join('');
-  var vars=(p.variacoes||[]).map(function(v,i){ return '<div class="opt sel nohover" data-action="pf-edit-var" data-i="'+i+'" style="cursor:pointer" title="Toque para mudar"><span class="oname">'+esc(v.nome)+(v.inclui&&v.inclui.length?' <span class="muted small2">(inclui '+esc(v.inclui.join(', '))+')</span>':'')+(ctlQ(v.estoque)?' <span class="tag tag-qtd'+(nQ(v.estoque)<=0?' zero':'')+'">'+(nQ(v.estoque)>0?nQ(v.estoque)+' disp.':'acabou')+'</span>':'')+'</span><span class="oprice">'+money(v.preco)+' '+ic('edit')+'</span><button class="ci-trash sm" data-action="pf-rm-var" data-i="'+i+'" aria-label="Remover">'+ic('trash')+'</button></div>'; }).join('');
+  /* v17 (30/12): trava por tamanho à vista. Cada tamanho (o preço base também) tem a própria quantidade na
+     mesma linha, como os sabores. Antes ela ficava escondida dentro de "Editar opção" e as donas punham só o
+     total do produto: o G acabava e o app continuava vendendo o G. Mesmos campos de antes, nada muda no banco. */
+  var qTxt_=function(v){ return v._q!=null ? v._q : (ctlQ(v.estoque)?String(nQ(v.estoque)):''); };
+  var precoBase=parseFloat(String(p.preco).replace(',','.'))||0, temVar=(p.variacoes||[]).length>0, temBase=temVar && precoBase>0;
+  var qBaseTxt=p._qBase!=null ? p._qBase : (ctlQ(p.estoqueBase)?String(nQ(p.estoqueBase)):'');
+  var qTotTxt=p._qtdTxt!=null ? p._qtdTxt : (temEstoque(p)?String(estoqueDe(p)):'');
+  var algumTam=(temBase && qBaseTxt!=='') || (p.variacoes||[]).some(function(v){ return v && qTxt_(v)!==''; });
+  var soTotal=temVar && qTotTxt!=='' && !algumTam;
+  var linhaTam=function(id, nome, extra, preco, qv, acao, i){
+    return '<div class="sab-row tam-row">'+
+      (acao?'<button type="button" class="tam-n" data-action="'+acao+'" data-i="'+i+'" title="Toque para mudar o nome ou o preço"><span class="tam-nome">'+esc(nome)+' '+ic('edit')+'</span><span class="tam-sub">'+money(preco)+extra+'</span></button>'
+           :'<div class="tam-n tam-fixo"><span class="tam-nome">'+esc(nome)+'</span><span class="tam-sub">'+money(preco)+extra+'</span></div>')+
+      '<input id="'+id+'" class="sab-q'+(qv==='0'?' zero':'')+'" inputmode="numeric" placeholder="Sem limite" aria-label="Quantidade de '+esc(nome)+'" value="'+esc(qv)+'">'+
+      (acao?'<button class="ci-trash sm" data-action="pf-rm-var" data-i="'+i+'" aria-label="Remover '+esc(nome)+'">'+ic('trash')+'</button>':'<span></span>')+'</div>';
+  };
+  var vars=(temVar?'<div class="sab-head"><span>Tamanho</span><span>Quantidade</span><span></span></div>':'')+
+    (temBase?linhaTam('pf-qbase', p.nomeBase||p.nome||'Preço base', ' · preço base', precoBase, qBaseTxt, '', 0):'')+
+    (p.variacoes||[]).map(function(v,i){ return linhaTam('pf-var-q-'+i, v.nome, (v.inclui&&v.inclui.length?' · inclui '+esc(v.inclui.join(', ')):''), v.preco, qTxt_(v), 'pf-edit-var', i); }).join('');
   var grupos=(p.grupos||[]).map(function(g,gi){
     var itens=(g.itens||[]).map(function(it,ii){ return '<div class="opt sel nohover"><span class="oname">'+esc(it.nome)+'</span><span class="oprice">+ '+money(it.preco)+'</span><button class="ci-trash sm" data-action="pf-rm-gitem" data-g="'+gi+'" data-i="'+ii+'" aria-label="Remover">'+ic('trash')+'</button></div>'; }).join('');
     return '<div class="soft"><div class="soft-head"><strong>'+esc(g.nome)+(g.max>0?' <span class="muted small2">(até '+g.max+')</span>':'')+'</strong><button class="ci-trash sm" data-action="pf-rm-grupo" data-g="'+gi+'" aria-label="Remover">'+ic('trash')+'</button></div>'+(itens||'<div class="muted small2 mb6">Sem itens</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-gitem" data-g="'+gi+'">'+ic('plus')+' Item</button></div>';
@@ -2322,9 +2341,11 @@ function prodFormHTML(){
     '<div class="field"><label>Descrição</label><textarea id="pf-desc">'+esc(p.desc)+'</textarea></div>'+
     '<div class="row2"><div class="field"><label>Preço base (R$)</label><input id="pf-preco" inputmode="decimal" value="'+esc(p.preco)+'"></div>'+
     '<div class="field"><label>Categoria</label><select id="pf-cat">'+cats+'</select></div></div>'+
-    '<div class="qtd-card"><div class="qtd-ic">'+ic('box')+'</div><div class="qtd-b field"><label for="pf-estoque">Quantidade disponível</label>'+
-      '<input id="pf-estoque" inputmode="numeric" placeholder="Sem limite" value="'+esc(p._qtdTxt!=null?p._qtdTxt:(temEstoque(p)?estoqueDe(p):''))+'">'+
-      '<div class="muted small2">Total do produto. Cada pedido desconta sozinho; chegou a 0, o produto esgota no app. Em branco: sem limite. Se usar quantidade por sabor ou opção (abaixo), pode deixar em branco aqui.</div>'+
+    '<div class="qtd-card"><div class="qtd-ic">'+ic('box')+'</div><div class="qtd-b field"><label for="pf-estoque">'+(temVar?'Total do produto (todos os tamanhos juntos)':'Quantidade disponível')+'</label>'+
+      '<input id="pf-estoque" inputmode="numeric" placeholder="Sem limite" value="'+esc(qTotTxt)+'">'+
+      (temVar?'<div class="muted small2">Opcional: limita a soma de todos os tamanhos. Para travar <strong>cada tamanho</strong>, preencha a quantidade dele em <strong>Tamanhos</strong>, mais abaixo. Em branco: sem limite.</div>'
+             :'<div class="muted small2">Total do produto. Cada pedido desconta sozinho; chegou a 0, o produto esgota no app. Em branco: sem limite. Se usar quantidade por sabor ou tamanho (abaixo), pode deixar em branco aqui.</div>')+
+      (soTotal?'<div class="qtd-aviso">Só o total está preenchido. Quando um tamanho acabar, o app continua vendendo esse tamanho. Preencha a quantidade de cada tamanho em Tamanhos, mais abaixo.</div>':'')+
       (p.esgAuto?'<div class="qtd-aviso">Esgotou sozinho quando a quantidade chegou a 0. Informe a nova quantidade para voltar a vender.</div>':'')+'</div></div>'+
     '<div class="row2"><div class="field"><label>Disponibilidade</label><select id="pf-disp">'+
       '<option value="disponivel"'+(p.disp==='disponivel'?' selected':'')+'>Disponível agora</option>'+
@@ -2335,11 +2356,10 @@ function prodFormHTML(){
       ((p._sab||[]).length?'<div class="sab-head"><span>Sabor</span><span>Quantidade</span><span></span></div>':'')+
       (p._sab||[]).map(function(r,i){ return '<div class="sab-row"><input id="pf-sab-n-'+i+'" value="'+esc(r.nome)+'" placeholder="Ex.: Chocolate"><input id="pf-sab-q-'+i+'" class="sab-q" inputmode="numeric" placeholder="Sem limite" value="'+esc(r.q)+'"><button class="ci-trash sm" data-action="pf-rm-sab" data-i="'+i+'" aria-label="Remover sabor">'+ic('trash')+'</button></div>'; }).join('')+
       '<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-sab">'+ic('plus')+' Sabor</button></div>'+
-    '<div class="field"><label>Outros tamanhos/opções com preço diferente (opcional)</label>'+
-      ((p.variacoes||[]).length?'<div class="muted small2 mb6">O cliente escolhe entre o <strong>preço base</strong> acima'+(Number(p.preco)>0?' ('+esc(p.nomeBase||p.nome||'produto')+' · '+money(p.preco)+')':' (em branco: só estas opções)')+' e estas opções. Toque numa opção para mudar o nome ou o preço.</div>':'')+
-      (vars||'<div class="muted small2 mb6">Nenhuma: vale o preço base acima.</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-var">'+ic('plus')+' Tamanho/opção</button></div>'+
-    ((p.variacoes||[]).length?'<div class="field"><label>Nome do preço base (opcional)</label><input id="pf-nbase" value="'+esc(p.nomeBase||'')+'" placeholder="Ex.: Bolo inteiro, Fatia 200 g"><div class="muted small2">É como o preço base aparece na lista de opções do cliente. Em branco, usa o nome do produto.</div></div>'+
-      (Number(p.preco)>0?'<div class="field"><label>Quantidade do preço base (opcional)</label><input id="pf-qbase" inputmode="numeric" placeholder="Sem limite" value="'+esc(p._qBase!=null?p._qBase:(ctlQ(p.estoqueBase)?nQ(p.estoqueBase):''))+'"><div class="muted small2">Ex.: quantos bolos inteiros há. Chegou a 0, só essa opção esgota.</div></div>':''):'')+
+    '<div class="field"><label>Tamanhos/opções com preço diferente (opcional)</label>'+
+      (temVar?'<div class="muted small2 mb6">O cliente escolhe um destes'+(temBase?' (o primeiro é o <strong>preço base</strong> lá de cima)':' (preço base em branco: só estas opções)')+'. <strong>Quantidade de cada tamanho</strong>: cada pedido desconta e, chegando a 0, só aquele tamanho esgota no app. Em branco: sem limite. Toque no nome para mudar nome ou preço.</div>':'')+
+      (temVar?vars:'<div class="muted small2 mb6">Nenhum: vale o preço base acima. Para vender em tamanhos (P, M, G) com quantidade de cada um, adicione aqui.</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-var">'+ic('plus')+' Tamanho/opção</button></div>'+
+    (temVar?'<div class="field"><label>Nome do preço base (opcional)</label><input id="pf-nbase" value="'+esc(p.nomeBase||'')+'" placeholder="Ex.: Bolo inteiro, Fatia 200 g"><div class="muted small2">É como o preço base aparece na lista de opções do cliente. Em branco, usa o nome do produto.</div></div>':'')+
     '<div class="field"><label>Grupos de adicionais</label>'+(grupos||'<div class="muted small2 mb6">Nenhum</div>')+'<button class="btn btn-ghost btn-sm btn-block" data-action="pf-add-grupo">'+ic('plus')+' Grupo de adicionais</button></div>'+
     '<div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-save">'+(novo?'Publicar produto':'Salvar alterações')+'</button>'+
     (novo?'':'<div class="row2" style="margin-top:8px"><button class="btn btn-ghost" data-action="pf-dup">Duplicar</button><button class="btn btn-red" data-action="pf-arquivar">Arquivar</button></div>')+'</div>';
@@ -2350,10 +2370,10 @@ on('pf-add-var',function(){ captureProdForm(); modal('<h2>Novo tamanho/opção</
 on('pf-add-var-ok',function(){ var n=$('v-nome').value.trim(); if(!n){ toast('Informe o nome','err'); return; } var incl=($('v-incl').value||'').split(',').map(function(s){return s.trim();}).filter(Boolean); var qv=String(($('v-qtd')||{}).value||'').trim(); if(qv!=='' && !/^\d{1,5}$/.test(qv)){ toast('Quantidade: use só números','err'); return; } var nv={nome:n,preco:parseFloat(String($('v-preco').value).replace(',','.'))||0,inclui:incl}; if(qv!=='') nv.estoque=+qv; UI.adm._pedit.variacoes.push(nv); modal(prodFormHTML()); });
 on('pf-rm-var',function(d){ captureProdForm(); UI.adm._pedit.variacoes.splice(+d.i,1); modal(prodFormHTML()); });
 on('pf-edit-var',function(d){ captureProdForm(); var v=UI.adm._pedit.variacoes[+d.i]; if(!v) return; UI.adm._pedit._vi=+d.i;
-  modal('<h2>Editar opção</h2><div class="field"><label>Nome</label><input id="v-nome" value="'+esc(v.nome)+'"></div><div class="field"><label>Preço (R$)</label><input id="v-preco" inputmode="decimal" value="'+esc(v.preco)+'"></div><div class="field"><label>Quantidade disponível (opcional)</label><input id="v-qtd" inputmode="numeric" placeholder="Sem limite" value="'+(ctlQ(v.estoque)?nQ(v.estoque):'')+'"></div><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-edit-var-ok">Salvar opção</button><button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="pf-voltar">Voltar</button></div>',true); });
+  modal('<h2>Editar opção</h2><div class="field"><label>Nome</label><input id="v-nome" value="'+esc(v.nome)+'"></div><div class="field"><label>Preço (R$)</label><input id="v-preco" inputmode="decimal" value="'+esc(v.preco)+'"></div><div class="field"><label>Quantidade disponível (opcional)</label><input id="v-qtd" inputmode="numeric" placeholder="Sem limite" value="'+esc(v._q!=null?v._q:(ctlQ(v.estoque)?nQ(v.estoque):''))+'"></div><div class="sticky-cta"><button class="btn btn-primary btn-block" data-action="pf-edit-var-ok">Salvar opção</button><button class="btn btn-ghost btn-block" style="margin-top:8px" data-action="pf-voltar">Voltar</button></div>',true); });
 on('pf-edit-var-ok',function(){ var e=UI.adm._pedit, v=e&&e.variacoes[e._vi]; if(!v) return; var n=$('v-nome').value.trim(); if(!n){ toast('Informe o nome','err'); return; }
   var qv=String(($('v-qtd')||{}).value||'').trim(); if(qv!=='' && !/^\d{1,5}$/.test(qv)){ toast('Quantidade: use só números','err'); return; }
-  v.nome=n; v.preco=parseFloat(String($('v-preco').value).replace(',','.'))||0; if(qv==='') delete v.estoque; else v.estoque=+qv; modal(prodFormHTML()); });
+  v.nome=n; v.preco=parseFloat(String($('v-preco').value).replace(',','.'))||0; if(qv==='') delete v.estoque; else v.estoque=+qv; delete v._q; modal(prodFormHTML()); });
 on('pf-voltar',function(){ modal(prodFormHTML()); });
 on('pf-add-sab',function(){ captureProdForm(); UI.adm._pedit._sab=(UI.adm._pedit._sab||[]).concat([{nome:'',q:''}]); modal(prodFormHTML()); setTimeout(function(){ var el=$('pf-sab-n-'+(UI.adm._pedit._sab.length-1)); if(el) el.focus(); },50); });
 on('pf-rm-sab',function(d){ captureProdForm(); UI.adm._pedit._sab.splice(+d.i,1); modal(prodFormHTML()); });
@@ -2381,6 +2401,9 @@ on('pf-save',function(){
   var qb=(e._qBase!=null?e._qBase:(ctlQ(e.estoqueBase)?String(nQ(e.estoqueBase)):''));
   if(qb!=='' && !/^\d{1,5}$/.test(qb)){ toast('Quantidade do preço base: use só números','err'); return; }
   if(qb!=='' && (e.variacoes||[]).length && e.preco>0) e.estoqueBase=+qb; else delete e.estoqueBase;
+  for(var vi=0; vi<(e.variacoes||[]).length; vi++){ var vv=e.variacoes[vi]; if(!vv || vv._q==null) continue; var vq=String(vv._q).trim();   // v17: quantidade de cada tamanho
+    if(vq!=='' && !/^\d{1,5}$/.test(vq)){ toast('Quantidade de '+vv.nome+': use só números (ou deixe em branco para sem limite)','err'); return; } }
+  (e.variacoes||[]).forEach(function(vv){ if(!vv || vv._q==null) return; var vq=String(vv._q).trim(); if(vq==='') delete vv.estoque; else vv.estoque=+vq; delete vv._q; });
   if(qn==null) delete e.estoque; else e.estoque=qn;
   var snapQ=function(o){ return o?JSON.stringify({p:nQ(o.estoque), s:(o.sabores||[]).map(function(x){ return [x,qtdSab(o,x)]; }), b:nQ(o.estoqueBase), v:(o.variacoes||[]).map(function(v){ return [v.nome,nQ(v.estoque)]; })}):''; };
   var orig=e._id?prod(e._id):null, mudouQtd=orig ? (snapQ(orig)!==snapQ(e)) : (qn!=null || temQtdOpcoes(e));
