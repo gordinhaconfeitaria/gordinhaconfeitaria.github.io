@@ -773,7 +773,7 @@ function promoHTML_(pr){
     '<div class="pd-name">'+esc(pr.titulo)+'</div>'+(pr.desc?'<div class="pd-desc">'+esc(pr.desc)+'</div>':'')+
     '<div class="pd-price">'+(de>r2(pr.preco)?'<span class="promo2-de">'+money(de)+'</span> ':'')+money(pr.preco)+'</div>'+
     (itens.length?'<div class="grp"><div class="grp-head"><strong>O combo tem</strong></div>'+itens.map(function(t){ return '<div class="opt sel nohover"><span class="ck">'+ic('check')+'</span><span class="oname">'+esc(t)+'</span></div>'; }).join('')+'</div>':'')+
-    '<div class="field"><label>Alguma observação?</label><textarea data-oninput="promo-obs" placeholder="Ex.: sabor do bolo, sem cebola no salgado">'+esc(prSel.obs)+'</textarea></div>'+
+    '<div class="field"><label>Alguma observação?</label><textarea data-oninput="promo-obs" placeholder="Ex.: sabor do bolo, sem calda, sem morango">'+esc(prSel.obs)+'</textarea></div>'+
     '<div class="sticky-cta"><div class="pd-cta"><div class="pd-qtyctl big"><button class="qtybtn sm" data-action="promo-qty" data-d="-1" aria-label="Menos">'+ic('minus')+'</button><span>'+prSel.qty+'</span><button class="qtybtn sm" data-action="promo-qty" data-d="1" aria-label="Mais">'+ic('plus')+'</button></div>'+
     '<button class="btn btn-primary btn-lg pd-add-btn" data-action="promo-add">'+(prSel.edit!=null?'Atualizar · ':'Adicionar · ')+money(r2(pr.preco)*prSel.qty)+'</button></div></div>';
 }
@@ -845,7 +845,7 @@ function pdHTML(p){
           '<div class="pd-qtyctl"><button class="qtybtn sm" data-action="pd-adic" data-g="'+gi+'" data-i="'+ii+'" data-d="-1" aria-label="Menos"'+(q<=0?' disabled':'')+'>'+ic('minus')+'</button><span>'+q+'</span><button class="qtybtn sm" data-action="pd-adic" data-g="'+gi+'" data-i="'+ii+'" data-d="1" aria-label="Mais">'+ic('plus')+'</button></div></div>';
       }).join('')+'</div>';
   });
-  h+='<div class="field"><label>Alguma observação?</label><textarea data-oninput="pd-obs" placeholder="Ex.: sem cebola, bem passado, molho à parte">'+esc(pdSel.obs)+'</textarea></div>'+
+  h+='<div class="field"><label>Alguma observação?</label><textarea data-oninput="pd-obs" placeholder="Ex.: sem calda, sem morango, sem granulado">'+esc(pdSel.obs)+'</textarea></div>'+
     '<div class="sticky-cta"><div class="pd-cta"><div class="pd-qtyctl big"><button class="qtybtn sm" data-action="pd-qty" data-d="-1" aria-label="Menos">'+ic('minus')+'</button><span id="pd-qtyval">'+pdSel.qty+'</span><button class="qtybtn sm" data-action="pd-qty" data-d="1" aria-label="Mais">'+ic('plus')+'</button></div>'+
     '<button class="btn btn-primary btn-lg pd-add-btn" data-action="pd-add" data-id="'+p.id+'">'+(pdSel.edit!=null?'Atualizar · ':'Adicionar · ')+'<span id="pd-total">'+money(pdTotal(p))+'</span></button></div></div>';
   return h;
